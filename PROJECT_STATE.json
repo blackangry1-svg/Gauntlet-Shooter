@@ -6,8 +6,8 @@
   "canonical_game": "godot/project.godot",
   "legacy_browser": "repository root",
   "repository": "blackangry1-svg/Gauntlet-Shooter",
-  "branch": "codex/earth-chamber-audit",
-  "base_branch": "codex/earth-width-trial",
+  "branch": "codex/drowned-bellways-lake",
+  "base_branch": "codex/earth-chamber-audit",
   "local_history_preserved": "b19de8ea5552ee7378f24c01ad2070544bfcc0e8",
   "remote_main_at_capture": "28de50b1f283cc5046ff4b2f616fb70f17af3767",
   "backup": ".codex-local\\backups\\Gauntlet_Before_Codex_2026-10-10.zip",
@@ -86,30 +86,51 @@
       }
     },
     "evidence": "CODEX_HANDOFF.md",
-    "headless_report": ".codex-local/bellcourt/integrated/report.json",
+    "headless_report": ".codex-local/water-lake/integrated/report.json",
     "physical_input": "User playtest pending",
-    "integrated_assertions_passed": 768,
-    "rendered_checks": 78,
+    "integrated_assertions_passed": 836,
+    "rendered_checks": 61,
     "suites": {
       "legacy": 95,
       "state": 93,
       "world": 177,
       "combat": 92,
-      "campaign": 90,
+      "campaign": 91,
       "progression": 86,
       "earth_physics": 107,
-      "bellcourt": 28
+      "bellcourt": 28,
+      "water_lake": 67
     },
-    "acceptance_note": "Both existing campaign profiles booted from byte-identical isolated copies. Local input tests exercised actual hero jump physics and interaction rays.",
+    "acceptance_note": "Water lake and map verified with the real Godot physics world and a scripted player. Timings sample the east landing on Intel UHD. The regular and Earth save/backup files retained their original hashes.",
     "errors": 0,
-    "warnings": []
+    "warnings": [],
+    "water_lake_render": {
+      "hardware": "Intel Core i5-1035G1 / Intel UHD Graphics",
+      "window": [
+        1280,
+        720
+      ],
+      "warmup_frames": 120,
+      "measured_frames": 240,
+      "regular_active": 8,
+      "hostile_projectiles": 12,
+      "balanced_ms": {
+        "median": 16.696,
+        "p95": 19.181
+      },
+      "low_power_ms": {
+        "median": 22.192,
+        "p95": 25.009
+      },
+      "evidence": ".codex-local/water-lake"
+    }
   },
   "implementation_backlog": [
     "Physical controller and long-session balance playtest",
     "Design additional elemental chambers using courtyard feedback",
     "Integrate reviewed creature artwork and animation"
   ],
-  "next_milestone": "Playtest Bellcourt group combat and jump readability before extending this room style",
+  "next_milestone": "Playtest Water navigation, swimming aim and return-route readability from the Water entrance",
   "handoff": "CODEX_HANDOFF.md",
   "asset_catalog": "godot/ASSET_CATALOG_V1.json",
   "migration_commit": "a6ea40e9dedab32c5e7ce31a8825bddfdbe02a43",
@@ -123,11 +144,11 @@
     "errors": 0,
     "warnings": 0
   },
-  "implemented_milestone": "Warden's Bellcourt and dungeon exploration audit",
+  "implemented_milestone": "Drowned Bellways underground lake and keyed return sluice",
   "implemented_features": [
     "Shore driftwood opening; sword and buckler, finite bow/staff ammunition, spear",
     "Five distinct 31x31 labyrinths with keys, gates, shortcuts, bosses and lift revisits",
-    "Tide Charm underwater key pocket; bow-triggered physical lava bridge",
+    "Dive at either landing, swim the six-metre-deep Water basin and recover the Tide Key. The bow operates the Fire bridge.",
     "Aether Sight staff/spear seal revisits required before fifth floor",
     "Captive merchant and upgrades to weapons, shield and traversal utilities",
     "Isolated versioned adventure save with checksum and backup fallback",
@@ -138,14 +159,16 @@
     "Schema2 XP/stat progression, legacy attunement, atomic kill loot and separate first-floor test save",
     "Optional 27-metre Earth courtyard with three jump plinths, bell, persistent postern and one-time reward",
     "Persistent chart, readable landmark symbols and journal return clues",
-    "Safe recovery slots, single checkpoint persistence and cached idle navigation"
+    "Safe recovery slots, single checkpoint persistence and cached idle navigation",
+    "Nine-metre Water passages, two bronze diving bells, charted lake cells and a keyed winch with a persistent 144-metre shortcut.",
+    "Dedicated Water trial profile and dry respawn for old flooded checkpoints."
   ],
   "original_godot_files_hash_verified": 105,
   "previous_release": {
-    "branch": "codex/earth-width-trial",
-    "commit": "658de1561e3388309a84b5885ababbfe8b9c39b6",
-    "acceptance": "EARTH_WIDTH_ACCEPTANCE_V1.json",
-    "pull_request": "https://github.com/blackangry1-svg/Gauntlet-Shooter/pull/3"
+    "branch": "codex/earth-chamber-audit",
+    "commit": "aca59261e480b1d88e7800a23a7ae1e66813a332",
+    "acceptance": "BELLCOURT_BLUEPRINT.md",
+    "pull_request": "https://github.com/blackangry1-svg/Gauntlet-Shooter/pull/4"
   },
   "earth_trial_implementation_commit": "4830ab600a7fd74d9971e260264e37702576aacb"
 }

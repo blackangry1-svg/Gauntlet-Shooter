@@ -25,8 +25,15 @@ func _run() -> void:
 			output_dir = argument.trim_prefix("--capture-dir=")
 	DirAccess.make_dir_recursive_absolute(output_dir)
 	state = root.get_node("Adventure")
-	check(state.save_path.contains(".codex-local"), "capture uses isolated adventure save")
-	state.new_game()
+	if not state.save_path.contains(".codex-local"):
+		push_error("Capture requires an isolated adventure save")
+		quit(1)
+		return
+	var capture_lake: bool = "--water-lake-capture" in OS.get_cmdline_user_args()
+	if capture_lake:
+		state._begin_water_trial()
+	else:
+		state.new_game()
 	game = load("res:/" + "/scripts/adventure_main.gd").new()
 	root.add_child(game)
 	current_scene = game
@@ -39,6 +46,10 @@ func _run() -> void:
 		check(Engine.max_fps == 45 and is_equal_approx(root.scaling_3d_scale, 0.6), "low power applies45FPS and60percent rendering")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	check(game.player.state == state, "single hero shares adventure state")
+	if capture_lake:
+		await _capture_water_lake()
+		_write_report(trial_mode)
+		return
 	check(not state.has_item("bow") and state.has_item("driftwood"), "shore starts with driftwood only")
 	await _capture("00_shore")
 	if trial_mode:
@@ -84,11 +95,15 @@ func _run() -> void:
 			await physics_frame
 		await _capture("%02d_corridor" % (index + 1))
 		if index == 1:
+			game.player.global_position = game.world.get_feature("dive_station").global_position + Vector3(0, -0.52, 0)
 			game.world.get_feature("dive_station").interact(game.player)
+			check(game.player.is_diving, "Water corridor capture enters the lake")
 			await physics_frame
 			await physics_frame
 			await _capture("02_underwater")
+			game.player.global_position = game.world.get_feature("return_bubble").global_position - Vector3.UP
 			game.world.get_feature("return_bubble").interact(game.player)
+			check(not game.player.is_diving, "Water corridor capture resurfaces")
 			await physics_frame
 		if index == 2:
 			game.world.get_feature("floor_key").interact(game.player)
@@ -162,8 +177,11 @@ func _run() -> void:
 	game.hud.journal.visible = true
 	await _capture("07_journal")
 	game.hud.journal.visible = false
+	_write_report(trial_mode)
+
+func _write_report(trial_mode: bool) -> void:
 	var file := FileAccess.open(output_dir.path_join("render_performance.json"), FileAccess.WRITE)
-	file.store_string(JSON.stringify({"schema": 1, "render_driver": ProjectSettings.get_setting("rendering/renderer/rendering_method"), "render_scale": root.scaling_3d_scale, "frame_cap": Engine.max_fps, "low_power": low_power, "earth_width_trial": trial_mode, "sky_background_mode": game.environment.background_mode, "sky_material": str(game.environment.sky.sky_material.get_class()), "window": str(root.size), "failures": failures, "floors": reports, "note": "Scripted local rendering and bounded combat sample; physical user input not certified."}, "\t"))
+	file.store_string(JSON.stringify({"schema": 1, "render_driver": ProjectSettings.get_setting("rendering/renderer/rendering_method"), "render_scale": root.scaling_3d_scale, "frame_cap": Engine.max_fps, "low_power": low_power, "earth_width_trial": trial_mode, "water_lake_capture": "--water-lake-capture" in OS.get_cmdline_user_args(), "gpu": RenderingServer.get_video_adapter_name(), "processor": OS.get_processor_name(), "sky_background_mode": game.environment.background_mode, "sky_material": str(game.environment.sky.sky_material.get_class()), "window": str(root.size), "failures": failures, "floors": reports, "note": "Scripted local rendering and bounded combat sample; physical user input not certified."}, "\t"))
 	file.close()
 	print("RENDER_REPORT " + output_dir.path_join("render_performance.json"))
 	quit(0 if failures == 0 else 1)
@@ -186,7 +204,7 @@ func _sample(index: int) -> void:
 	var max_shots: int = 0
 	var max_hostile: int = 0
 	var max_regular: int = 0
-	var projectile_stress: bool = "--earth-projectile-stress" in OS.get_cmdline_user_args()
+	var projectile_stress: bool = "--earth-projectile-stress" in OS.get_cmdline_user_args() or "--projectile-stress" in OS.get_cmdline_user_args()
 	for frame: int in range(360):
 		if projectile_stress:
 			for _shot: int in range(12 - get_nodes_in_group("adventure_hostile_projectile").size()):
@@ -242,3 +260,51 @@ func _capture_bellcourt() -> void:
 	game.hud._process(0.1)
 	await _capture("field_journal")
 	game.hud.journal.visible = false
+
+func _aim_from(feet: Vector3, target: Vector3) -> void:
+	game.player.global_position = feet
+	game.player.velocity = Vector3.ZERO
+	var direction: Vector3 = (target - game.player.camera.global_position).normalized()
+	game.player.rotation.y = atan2(-direction.x, -direction.z)
+	game.player.camera.rotation.x = asin(clampf(direction.y, -1.0, 1.0))
+
+func _capture_water_lake() -> void:
+	check(state.current_floor == 1 and state.has_item("tide_charm"), "Water trial reaches the lake floor with its Earth reward")
+	check(not state.has_flag(1, "key_collected"), "lake trial starts before the key")
+	var dock: Vector3 = game.world.get_feature("dive_station").global_position
+	var far_bubbles: Node3D = game.world.get_feature("far_return_bubble")
+	var key: Node3D = game.world.get_feature("floor_key")
+	check(far_bubbles != null, "west landing has a return marker")
+	if far_bubbles == null:
+		return
+	_aim_from(Vector3(125.5, 0.08, -52.5), Vector3(101, -0.8, -69))
+	await physics_frame
+	game.hud.notice_time = 0
+	game.hud.notice.hide()
+	await _capture("01_east_landing")
+	state.set_flag(1, "hidden_guardian_awake", true)
+	await _sample(1)
+	var measured: Dictionary = reports.back()
+	check(measured.max_regular_active <= 8 and measured.max_hostile_projectiles <= 12 and measured.max_projectiles <= 24, "lake render stays within actor and projectile limits")
+	_aim_from(dock - Vector3(0, 0.52, 0), key.global_position)
+	game.world.get_feature("dive_station").interact(game.player)
+	check(game.player.is_diving, "Tide Charm enters the lake")
+	_aim_from(Vector3(116.0, -3.8, -53.5), key.global_position)
+	await physics_frame
+	await _capture("02_submerged_key")
+	_aim_from(key.global_position - Vector3.UP, key.global_position)
+	key.interact(game.player)
+	check(state.has_flag(1, "key_collected"), "lakebed key collected")
+	game.player.global_position = far_bubbles.global_position - Vector3.UP
+	far_bubbles.interact(game.player)
+	check(not game.player.is_diving, "west landing resurfaces")
+	var winch: Node3D = game.world.get_feature("lake_winch")
+	check(winch != null, "west landing has winch")
+	if winch == null:
+		return
+	_aim_from(winch.global_position + Vector3(2, -0.6, 0), winch.global_position)
+	winch.interact(game.player)
+	check(state.has_flag(1, "lake_shortcut_open"), "west winch opens return")
+	await physics_frame
+	_aim_from(winch.global_position + Vector3(4.0, -0.72, 2.0), winch.global_position + Vector3(-3.0, 0.5, 0.0))
+	await _capture("03_return_winch")

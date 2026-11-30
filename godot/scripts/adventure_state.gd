@@ -37,6 +37,7 @@ var hero_attributes: Dictionary = {"strength": 5, "dexterity": 5, "focus": 5}
 var _legacy_attunement: Dictionary = {}
 var save_path: String = "user:/" + "/adventure_v1.json"
 const MAX_RECOVERY_SLOTS: int = 4
+var water_lake_trial: bool = false
 var startup_notice: String = ""
 var last_checkpoint_saved := true
 var _save_read_only: bool = false
@@ -53,6 +54,9 @@ func _ready() -> void:
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--adventure-save="):
 			save_path = argument.trim_prefix("--adventure-save=")
+	water_lake_trial = "--water-lake-trial" in OS.get_cmdline_user_args()
+	if water_lake_trial and not (save_path.contains(".codex-local") and save_path.get_file() == "water_lake_trial_v1.json"):
+		save_path = "user:/" + "/water_lake_trial_v1.json"
 	_open_journey()
 
 func _open_journey() -> void:
@@ -74,10 +78,27 @@ func _open_journey() -> void:
 		if diagnostic.has("newer_schema"):
 			reason = "Your save belongs to a newer game version."
 		elif not FileAccess.file_exists(save_path) and not FileAccess.file_exists(save_path + ".bak"):
-			new_game()
+			if water_lake_trial:
+				_begin_water_trial()
+			else:
+				new_game()
 			return
 	_save_read_only = true
 	startup_notice = "All recovery slots contain unreadable saves. Your original files are preserved. Restore a valid save and relaunch."
+
+func _begin_water_trial() -> void:
+	var resume_autosave: bool = auto_save_enabled
+	auto_save_enabled = false
+	new_game()
+	acquire_item("sword")
+	acquire_item("buckler")
+	defeat_boss(0)
+	level_up("strength")
+	equip_weapon("sword")
+	change_floor(1)
+	set_checkpoint(1, Vector2i(1, 1))
+	auto_save_enabled = resume_autosave
+	_changed(true)
 
 func new_game() -> void:
 	current_floor = 0

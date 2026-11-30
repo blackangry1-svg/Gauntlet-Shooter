@@ -210,7 +210,7 @@ func _run() -> void:
 		world.load_floor(index)
 		await process_frame
 		await physics_frame
-		var wide: bool = index == 1
+		var wide: bool = index in [1, 2]
 		expect(world.cell_size == (9.0 if wide else 3.0) and world.get_floor_metrics(index)["wall_height"] == (5.4 if wide else 3.2), "floor" + str(index) + " independent corridor metrics")
 		expect(world.get_floor_spec(index) == original_specs[index - 1], "floor" + str(index) + " indexed descriptors unchanged after switching")
 		var gate_size := Vector3(8.9, 5.4, 0.5) if wide else Vector3(2.9, 2.7, 0.36)

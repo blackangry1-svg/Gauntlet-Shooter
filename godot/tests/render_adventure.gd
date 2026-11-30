@@ -29,9 +29,10 @@ func _run() -> void:
 		push_error("Capture requires an isolated adventure save")
 		quit(1)
 		return
+	var capture_fire: bool = "--fire-lake-capture" in OS.get_cmdline_user_args()
 	var capture_lake: bool = "--water-lake-capture" in OS.get_cmdline_user_args()
-	if capture_lake:
-		state._begin_water_trial()
+	if capture_fire or capture_lake:
+		state._begin_lake_trial(2 if capture_fire else 1)
 	else:
 		state.new_game()
 	game = load("res:/" + "/scripts/adventure_main.gd").new()
@@ -46,8 +47,11 @@ func _run() -> void:
 		check(Engine.max_fps == 45 and is_equal_approx(root.scaling_3d_scale, 0.6), "low power applies45FPS and60percent rendering")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	check(game.player.state == state, "single hero shares adventure state")
-	if capture_lake:
-		await _capture_water_lake()
+	if capture_fire or capture_lake:
+		if capture_fire:
+			await _capture_fire_lake()
+		else:
+			await _capture_water_lake()
 		_write_report(trial_mode)
 		return
 	check(not state.has_item("bow") and state.has_item("driftwood"), "shore starts with driftwood only")
@@ -106,19 +110,11 @@ func _run() -> void:
 			check(not game.player.is_diving, "Water corridor capture resurfaces")
 			await physics_frame
 		if index == 2:
-			game.world.get_feature("floor_key").interact(game.player)
-			game.world.get_feature("key_gate").interact(game.player)
-			game.world.get_feature("bridge_lever").hit_weapon("bow")
-			var bridge: Node = game.world.get_feature("lava_bridge")
-			var bridge_cell: Vector2i = game.world.world_to_cell(bridge.global_position)
-			for direction: Vector2i in [Vector2i(0, 1), Vector2i(0, -1), Vector2i(1, 0), Vector2i(-1, 0)]:
-				if game.world.is_walkable(bridge_cell + direction):
-					game.player.global_position = game.world.cell_to_world(bridge_cell + direction) + Vector3(0, 0.1, 0)
-					game.player.look_at(Vector3(bridge.global_position.x, game.player.global_position.y, bridge.global_position.z), Vector3.UP)
-					game.player.camera.rotation.x = -0.28
-					break
-			await physics_frame
-			await _capture("03_lava_bridge")
+			var old_weapon: String = state.equipped_weapon
+			check(state.equip_weapon("bow"), "campaign capture equips the bow")
+			_open_fire_gate()
+			await _capture_lowered_bridge(game.world.cell_to_world(Vector2i(25, 21)) + Vector3(0, 0.08, 2), "03_lava_bridge")
+			state.equip_weapon(old_weapon)
 		var spec: Dictionary = game.world.get_floor_spec(index)
 		var boss_pos: Vector3 = spec.get("boss_spawn", game.player.position)
 		var boss_cell: Vector2i = game.world.world_to_cell(boss_pos)
@@ -181,7 +177,7 @@ func _run() -> void:
 
 func _write_report(trial_mode: bool) -> void:
 	var file := FileAccess.open(output_dir.path_join("render_performance.json"), FileAccess.WRITE)
-	file.store_string(JSON.stringify({"schema": 1, "render_driver": ProjectSettings.get_setting("rendering/renderer/rendering_method"), "render_scale": root.scaling_3d_scale, "frame_cap": Engine.max_fps, "low_power": low_power, "earth_width_trial": trial_mode, "water_lake_capture": "--water-lake-capture" in OS.get_cmdline_user_args(), "gpu": RenderingServer.get_video_adapter_name(), "processor": OS.get_processor_name(), "sky_background_mode": game.environment.background_mode, "sky_material": str(game.environment.sky.sky_material.get_class()), "window": str(root.size), "failures": failures, "floors": reports, "note": "Scripted local rendering and bounded combat sample; physical user input not certified."}, "\t"))
+	file.store_string(JSON.stringify({"schema": 1, "render_driver": ProjectSettings.get_setting("rendering/renderer/rendering_method"), "render_scale": root.scaling_3d_scale, "frame_cap": Engine.max_fps, "low_power": low_power, "earth_width_trial": trial_mode, "fire_lake_capture": "--fire-lake-capture" in OS.get_cmdline_user_args(), "water_lake_capture": "--water-lake-capture" in OS.get_cmdline_user_args(), "gpu": RenderingServer.get_video_adapter_name(), "processor": OS.get_processor_name(), "sky_background_mode": game.environment.background_mode, "sky_material": str(game.environment.sky.sky_material.get_class()), "window": str(root.size), "failures": failures, "floors": reports, "note": "Scripted local rendering and bounded combat sample; physical user input not certified."}, "\t"))
 	file.close()
 	print("RENDER_REPORT " + output_dir.path_join("render_performance.json"))
 	quit(0 if failures == 0 else 1)
@@ -308,3 +304,50 @@ func _capture_water_lake() -> void:
 	await physics_frame
 	_aim_from(winch.global_position + Vector3(4.0, -0.72, 2.0), winch.global_position + Vector3(-3.0, 0.5, 0.0))
 	await _capture("03_return_winch")
+
+func _capture_fire_lake() -> void:
+	check(state.current_floor == 2 and state.equipped_weapon == "bow" and state.arrows > 0, "Fire trial starts with an equipped bow and arrows")
+	check(not state.has_flag(2, "bridge_lowered") and not state.has_flag(2, "shortcut_open"), "Fire trial starts before the forge puzzle")
+	var winch: Node3D = game.world.get_feature("return_lever")
+	var bank: Vector3 = game.world.cell_to_world(Vector2i(25, 21)) + Vector3(0, 0.08, 2)
+	_open_fire_gate()
+	_aim_from(bank + Vector3(15, 0, 1.5), Vector3(107, 2.5, 25))
+	game.hud.notice_time = 0
+	game.hud.notice.hide()
+	await create_timer(0.15).timeout
+	await _capture("01_south_bank")
+	state.set_flag(2, "hidden_guardian_awake", true)
+	await _sample(2)
+	var measured: Dictionary = reports.back()
+	check(measured.max_regular_active <= 8 and measured.max_hostile_projectiles <= 12 and measured.max_projectiles <= 24, "Fire lake stays within actor and projectile budgets")
+	await _capture_lowered_bridge(bank, "02_lowered_bridge")
+	_aim_from(winch.global_position + Vector3(1.8, -0.77, 1.7), winch.global_position)
+	await physics_frame
+	game.player.interact()
+	check(state.has_flag(2, "shortcut_open"), "far winch releases the dry return")
+	_aim_from(winch.global_position + Vector3(-4.9, -0.77, -2.0), Vector3(98, 0.8, 27))
+	await create_timer(0.15).timeout
+	await _capture("03_far_bank")
+
+func _open_fire_gate() -> void:
+	var key: Node3D = game.world.get_feature("floor_key")
+	var gate: Node3D = game.world.get_feature("key_gate")
+	game.player.global_position = key.global_position + Vector3.BACK
+	key.interact(game.player)
+	game.player.global_position = gate.global_position + Vector3.BACK
+	gate.interact(game.player)
+	check(state.has_flag(2, "gate_open"), "Cinder Key opens the south bank")
+
+func _capture_lowered_bridge(bank: Vector3, image_name: String) -> void:
+	for tick: int in range(55):
+		await physics_frame
+	_aim_from(bank, game.world.get_feature("bridge_lever").global_position)
+	var arrows_before: int = state.arrows
+	check(game.player.attempt_attack(false), "bow fires at the forge lever")
+	for tick: int in range(150):
+		await physics_frame
+	check(state.arrows == arrows_before - 1 and state.has_flag(2, "bridge_lowered") and game.world.is_walkable(Vector2i(25, 19)), "one arrow trips the chain lever and seats the bridge")
+	_aim_from(bank + Vector3(7, 0, 1.8), Vector3(87, 0.2, 23))
+	game.hud.notice_time = 0
+	await create_timer(0.15).timeout
+	await _capture(image_name)

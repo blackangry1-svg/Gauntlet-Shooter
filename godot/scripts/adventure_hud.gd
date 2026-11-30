@@ -25,6 +25,7 @@ var fps_label: Label
 var damage_flash: ColorRect
 var discoveries: Dictionary = {}
 var mapped_flags: Dictionary = {}
+var mapped_revision: int = -1
 var landmarks_dirty := true
 var bellcourt_announced := false
 var timer: float = 0.0
@@ -287,6 +288,7 @@ func refresh_floor() -> void:
 	last_cell = Vector2i(-99, -99)
 	discoveries[state.current_floor] = state.map_seen_cells(state.current_floor)
 	mapped_flags = state.floor_flags(state.current_floor)
+	mapped_revision = world.get_navigation_revision()
 	landmarks_dirty = false
 	var data: Dictionary = world.get_map_data()
 	mini.map_data = data
@@ -350,14 +352,18 @@ func _update_map() -> void:
 	var cell: Vector2i = world.world_to_cell(player.global_position)
 	var seen: Dictionary = discoveries.get(floor_index, {})
 	var refresh_tiles := last_cell == Vector2i(-99, -99)
+	var revision: int = world.get_navigation_revision()
+	var chart_changed: bool = revision != mapped_revision
 	if landmarks_dirty:
 		var flags: Dictionary = state.floor_flags(floor_index)
-		if flags != mapped_flags:
-			mapped_flags = flags
-			mini.map_data = world.get_map_data()
-			full_map.map_data = mini.map_data
-			refresh_tiles = true
+		chart_changed = chart_changed or flags != mapped_flags
+		mapped_flags = flags
 		landmarks_dirty = false
+	if chart_changed:
+		mapped_revision = revision
+		mini.map_data = world.get_map_data()
+		full_map.map_data = mini.map_data
+		refresh_tiles = true
 	if cell != last_cell or radius != last_reveal_radius:
 		if floor_index == 0 and not bellcourt_announced and cell.distance_squared_to(world.BELLCOURT_DAIS) <= 2:
 			bellcourt_announced = true
@@ -404,6 +410,8 @@ func _objective() -> String:
 	if state.has_flag(floor, "boss_defeated"):
 		return "Guardian defeated. Explore sealed branches, visit the merchant, or use the lift to continue."
 	if not state.has_flag(floor, "key_collected"):
+		if floor == 2:
+			return "Find the Cinder Key. Its gate guards the south bank of the forge lake."
 		if floor == 1:
 			return "Find the underground lake. Dive at the east landing and swim down to the key."
 		return "Explore branching corridors for this floor's key. Refuge lifts allow return journeys."
@@ -412,7 +420,17 @@ func _objective() -> String:
 	if not state.has_flag(floor, "gate_open"):
 		return "You hold the local key. Find its sealed gate and open the deeper maze."
 	if floor == 2 and not state.has_flag(floor, "bridge_lowered"):
-		return "Aim the bow at the elevated chain ring. Its lever lowers the bridge across lava."
+		if state.can_fit_forge_bow():
+			return "Visit the south-bank arrow rack to fit a draw aid to your Tidewood Bow."
+		if not state.can_equip("bow"):
+			return "Train Dexterity to 6 at a refuge to draw the Tidewood Bow."
+		if state.arrows == 0:
+			return "Collect spare arrows at the south-bank rack, then shoot the chain lever."
+		return "From the south bank, loose an arrow at the pale circle on the eastern chain lever."
+	if floor == 2 and not state.has_flag(floor, "shortcut_open"):
+		return "Cross the iron bridge and turn the north-bank winch to open the dry route back."
+	if floor == 2:
+		return "The return postern is open. Follow the forge maze to the Bellows Wyrm."
 	if floor == 3 and not state.has_flag(floor, "wind_open"):
 		return "Use the Gale Mantle at the storm barrier to enter the deeper maze."
 	if floor == 4 and not state.has_flag(floor, "arcane_open"):

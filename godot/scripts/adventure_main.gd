@@ -111,11 +111,11 @@ func _on_floor_built(index: int) -> void:
 	var color: Color = spec.get("color", Color(0.25, 0.35, 0.3))
 	environment.background_mode = Environment.BG_SKY if index == 0 else Environment.BG_COLOR
 	environment.fog_density = 0.0035 if index == 0 else 0.016
-	if index == 1:
+	if index == 1 or index == 2:
 		environment.fog_density = 0.006
 	environment.fog_sky_affect = 0.0 if index == 0 else 1.0
-	environment.background_color = color.darkened(0.55)
-	environment.fog_light_color = color.lightened(0.2)
+	environment.background_color = Color(0.09, 0.065, 0.075) if index == 2 else color.darkened(0.55)
+	environment.fog_light_color = Color(0.28, 0.20, 0.22) if index == 2 else color.lightened(0.2)
 	director.load_floor(index, spec)
 	hud.show_message("Entered " + str(spec.get("name", "the labyrinth")) + ". Find the local key and a return route.")
 	hud.refresh_floor()

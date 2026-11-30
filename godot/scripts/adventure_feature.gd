@@ -3,6 +3,10 @@ extends StaticBody3D
 
 const LakeFittings = preload("res:/" + "/scripts/lake_fittings.gd")
 
+const FireBridge = preload("res:/" + "/scripts/fire_bridge.gd")
+const FireFittings = preload("res:/" + "/scripts/fire_fittings.gd")
+
+var fire_bridge: FireBridge
 var world: Node
 var data: Dictionary = {}
 var visual: MeshInstance3D
@@ -29,7 +33,11 @@ func configure(owner_world: Node, definition: Dictionary) -> void:
 	elif kind == "lake_winch":
 		size = Vector3(0.96, 1.5, 1.02)
 	elif kind == "bridge_lever":
-		size = Vector3(0.8, 0.8, 0.8)
+		size = Vector3(1.9, 1.9, 0.5)
+	elif kind == "fire_winch":
+		size = Vector3(1.26, 1.7, 1.36)
+	elif kind == "fire_quiver":
+		size = Vector3(1.02, 1.48, 0.54)
 	elif kind == "water_key":
 		size = Vector3(0.58, 0.93, 0.58)
 	elif kind == "return_bubble":
@@ -69,6 +77,14 @@ func configure(owner_world: Node, definition: Dictionary) -> void:
 	if kind in ["dive_station", "lake_winch", "water_key"]:
 		visual.mesh = LakeFittings.model(kind)
 		visual.material_override = null
+	if kind in ["bridge_lever", "fire_winch", "fire_quiver"]:
+		visual.mesh = FireFittings.model(kind)
+		visual.material_override = null
+		visual.visibility_range_end = 75.0
+	if kind == "bridge" and data.has("span"):
+		fire_bridge = FireBridge.new()
+		add_child(fire_bridge)
+		fire_bridge.configure(world, float(data["width"]), float(data["span"]))
 	if kind == "return_bubble":
 		for i in range(2):
 			var small_bubble: MeshInstance3D = MeshInstance3D.new()
@@ -89,7 +105,7 @@ func configure(owner_world: Node, definition: Dictionary) -> void:
 	add_child(label)
 	refresh()
 
-func _within_lake_reach(player: Node) -> bool:
+func _within_reach(player: Node) -> bool:
 	var eye: Vector3 = player.global_position + Vector3.UP * 1.52
 	if "camera" in player and is_instance_valid(player.camera):
 		eye = player.camera.global_position
@@ -110,6 +126,12 @@ func refresh() -> void:
 	var blocking: bool = kind in ["gate", "shortcut", "bridge", "wind_gate", "arcane_gate", "dive_hatch"]
 	if kind == "dive_hatch":
 		done = false
+	if fire_bridge != null:
+		visual.hide()
+		label.hide()
+		collision_layer = 0
+		fire_bridge.refresh(done)
+		return
 	if kind in ["gate", "shortcut", "bridge", "wind_gate", "arcane_gate"]:
 		visual.visible = not done
 		label.visible = not done
@@ -120,8 +142,10 @@ func refresh() -> void:
 		collision_layer = 8 if not done else 0
 	else:
 		collision_layer = 9 if blocking else 8
+	if kind == "bridge_lever":
+		visual.rotation.z = -0.62 if done else 0.0
 	visual.visible = visual.visible and kind != "dive_hatch"
-	label.visible = label.visible and kind not in ["dive_hatch", "dive_station", "return_bubble", "lake_winch", "water_key"]
+	label.visible = label.visible and kind not in ["dive_hatch", "dive_station", "return_bubble", "lake_winch", "water_key", "bridge_lever", "fire_winch", "fire_quiver"]
 
 func prompt() -> String:
 	var kind: String = str(data["kind"])
@@ -137,7 +161,14 @@ func prompt() -> String:
 		"shortcut": return str(data.get("hint", "Return passage: find its far-side lever"))
 		"warden_bell": return "The postern stands open" if _done() else "Climb the court stones and ring the bell"
 		"lever": return "Pull lever: open permanent return shortcut"
-		"bridge_lever": return "Shoot the raised chain ring with the bow"
+		"bridge_lever": return "The chain lever is released" if _done() else "Shoot the brass-faced lever with your bow"
+		"fire_winch": return "The return postern stands open" if _done() else "Turn the winch to open the dry return passage"
+		"fire_quiver":
+			if state.has_flag(2, "bridge_lowered"):
+				return "The bridge is down"
+			if state.can_fit_forge_bow():
+				return "Fit a draw aid to your Tidewood Bow"
+			return "Take three spare arrows" if state.arrows == 0 else "Spare arrows for an empty quiver"
 		"bridge": return "Raised lava bridge: shoot its chain ring"
 		"dive_station": return "Enter the lake with the Tide Charm" if state.has_item("tide_charm") else "Diving requires the Tide Charm"
 		"return_bubble": return str(data.get("label", "Ride the current to shore"))
@@ -183,7 +214,7 @@ func interact(player: Node) -> void:
 			world.notify("Rested. Checkpoint saved." if saved else "Rested. Save failed. Keep this journey open and retry.")
 			world.refuge_requested.emit()
 		"key", "water_key":
-			if kind == "water_key" and (not state.has_item("tide_charm") or not player.is_diving or player.global_position.y > global_position.y + 0.9 or not _within_lake_reach(player)):
+			if kind == "water_key" and (not state.has_item("tide_charm") or not player.is_diving or player.global_position.y > global_position.y + 0.9 or not _within_reach(player)):
 				world.notify("Dive with the Tide Charm and swim down to the key.")
 				return
 			state.set_flag(world.current_floor, "key_collected")
@@ -200,16 +231,37 @@ func interact(player: Node) -> void:
 		"lever":
 			state.set_flag(world.current_floor, "shortcut_open")
 			world.notify("The return shortcut remains open.")
+		"fire_winch":
+			if _done() or not _within_reach(player):
+				return
+			if not state.has_flag(2, "bridge_lowered") or not state.has_flag(2, "gate_open"):
+				world.notify("Release the chain bridge from the south bank first.")
+				return
+			state.set_flag(2, str(data["flag"]))
+			state.play_cue("bell")
+			world.notify("Return postern open. The dry passage leads back to the entrance.")
+		"fire_quiver":
+			if not _within_reach(player) or state.has_flag(2, "bridge_lowered"):
+				return
+			if state.fit_forge_bow():
+				world.notify("Draw aid fitted. Equip your Tidewood Bow and aim for the pale lever.")
+			elif state.arrows == 0 and state.has_item("bow"):
+				state.add_ammo("bow", 3)
+				world.notify("Three forge arrows. Aim for the pale circle on the chain lever.")
+			elif not state.can_equip("bow"):
+				world.notify("The Tidewood Bow needs Dexterity 6. Train at a refuge.")
+			else:
+				world.notify("You have arrows. The cache supplies an empty quiver.")
 		"bridge_lever", "bridge":
-			world.notify("Aim a bow shot at the raised chain ring. Rest to refill arrows.")
+			world.notify("Shoot the raised chain lever with the bow. The south-bank rack holds spare arrows.")
 		"dive_station":
-			if not player.is_diving and _within_lake_reach(player):
+			if not player.is_diving and _within_reach(player):
 				world.begin_dive(player, data)
 		"return_bubble":
-			if player.is_diving and _within_lake_reach(player):
+			if player.is_diving and _within_reach(player):
 				world.end_dive(player, data)
 		"lake_winch":
-			if _done() or player.is_diving or not _within_lake_reach(player):
+			if _done() or player.is_diving or not _within_reach(player):
 				return
 			if not state.has_flag(world.current_floor, "key_collected"):
 				world.notify("The winch needs the Tide Key from the lake bed.")
@@ -262,9 +314,11 @@ func hit_weapon(weapon_id: String) -> void:
 	if state == null:
 		return
 	var kind: String = str(data["kind"])
-	if kind == "bridge_lever" and weapon_id == "bow" and state.has_item("bow"):
-		state.set_flag(world.current_floor, "bridge_lowered")
-		world.notify("The lava bridge has lowered.")
+	if kind == "bridge_lever":
+		if _done() or weapon_id != "bow" or not state.has_item("bow") or not state.has_flag(2, "gate_open"):
+			return
+		state.set_flag(2, "bridge_lowered")
+		world.notify("The chain gives way. Cross to the north bank and turn the return winch.")
 	elif kind == "secret_staff" and weapon_id == "staff" and state.has_item("staff") and state.has_item("aether_sight") and not _done():
 		state.acquire_item("sun_seal")
 		state.set_flag(world.current_floor, str(data["flag"]))

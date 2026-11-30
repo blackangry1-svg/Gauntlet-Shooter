@@ -6,8 +6,8 @@
   "canonical_game": "godot/project.godot",
   "legacy_browser": "repository root",
   "repository": "blackangry1-svg/Gauntlet-Shooter",
-  "branch": "codex/fire-lake-bridge",
-  "base_branch": "codex/drowned-bellways-lake",
+  "branch": "codex/wind-chasm-crossing",
+  "base_branch": "codex/fire-lake-bridge",
   "local_history_preserved": "b19de8ea5552ee7378f24c01ad2070544bfcc0e8",
   "remote_main_at_capture": "28de50b1f283cc5046ff4b2f616fb70f17af3767",
   "backup": ".codex-local\\backups\\Gauntlet_Before_Codex_2026-10-10.zip",
@@ -86,23 +86,24 @@
       }
     },
     "evidence": "CODEX_HANDOFF.md",
-    "headless_report": ".codex-local/fire-lake/integrated/report.json",
+    "headless_report": ".codex-local/wind-chasm/integrated/report.json",
     "physical_input": "User playtest pending",
-    "integrated_assertions_passed": 900,
-    "rendered_checks": 61,
+    "integrated_assertions_passed": 1010,
+    "rendered_checks": 75,
     "suites": {
       "legacy": 95,
       "state": 93,
       "world": 177,
       "combat": 92,
-      "campaign": 93,
+      "campaign": 94,
       "progression": 86,
       "earth_physics": 107,
       "bellcourt": 28,
       "water_lake": 67,
-      "fire_lake": 62
+      "fire_lake": 62,
+      "wind_chasm": 109
     },
-    "acceptance_note": "Actual player arrows, animated bridge collision, lava damage and recovery, live chart, far-side shortcut, finite ammo and legacy save restoration passed in Godot.",
+    "acceptance_note": "Real Wind input, landings, falls, lateral trim, bridge collision, refuge shortcut and retained legacy progress passed on the Godot physics path.",
     "errors": 0,
     "warnings": [],
     "water_lake_render": {
@@ -145,6 +146,32 @@
         "p95": 23.766
       },
       "evidence": ".codex-local/fire-lake"
+    },
+    "wind_chasm_render": {
+      "hardware": "Intel Core i5-1035G1 / Intel UHD Graphics",
+      "window": [
+        1280,
+        720
+      ],
+      "warmup_frames": 120,
+      "measured_rim_frames": 240,
+      "regular_active": 8,
+      "hostile_projectiles": 12,
+      "balanced_ms": {
+        "median": 16.676,
+        "p95": 17.775,
+        "flight_median": 16.674,
+        "flight_p95": 17.676,
+        "flight_frames": 517
+      },
+      "low_power_ms": {
+        "median": 22.375,
+        "p95": 23.301,
+        "flight_median": 22.226,
+        "flight_p95": 22.474,
+        "flight_frames": 391
+      },
+      "evidence": ".codex-local/wind-chasm"
     }
   },
   "implementation_backlog": [
@@ -152,7 +179,7 @@
     "Design additional elemental chambers using courtyard feedback",
     "Integrate reviewed creature artwork and animation"
   ],
-  "next_milestone": "Playtest the south-bank sight line, bridge crossing and return to the Fire entrance",
+  "next_milestone": "Playtest wayfinding at the rim and the feel of steering and landing on each Wind perch.",
   "handoff": "CODEX_HANDOFF.md",
   "asset_catalog": "godot/ASSET_CATALOG_V1.json",
   "migration_commit": "a6ea40e9dedab32c5e7ce31a8825bddfdbe02a43",
@@ -166,7 +193,7 @@
     "errors": 0,
     "warnings": 0
   },
-  "implemented_milestone": "Ember Oathforge lava lake, bow-operated drawbridge and return postern",
+  "implemented_milestone": "Windglass Warrens chasm, steerable Gale Mantle currents and timber return bridge",
   "implemented_features": [
     "Shore driftwood opening; sword and buckler, finite bow/staff ammunition, spear",
     "Five distinct 31x31 labyrinths with keys, gates, shortcuts, bosses and lift revisits",
@@ -185,14 +212,16 @@
     "Nine-metre Water passages, two bronze diving bells, charted lake cells and a keyed winch with a persistent 144-metre shortcut.",
     "Dedicated Water trial profile and dry respawn for old flooded checkpoints.",
     "Nine-metre Fire passages open onto a 63 by 27 metre lava lake. One arrow lowers a 27-metre hinged bridge. The north-bank winch shortens the return by 324 metres.",
-    "A separate Fire trial starts with the bow equipped. An empty-quiver rack supports missed shots and a draw aid permits a capped low-Dexterity hero to solve the bridge."
+    "A separate Fire trial starts with the bow equipped. An empty-quiver rack supports missed shots and a draw aid permits a capped low-Dexterity hero to solve the bridge.",
+    "Nine-metre Wind passages open into a 63-metre-square chasm. Four Gale Mantle currents connect three raised stone islands. A west windlass unfolds the timber bridge and opens the entrance postern.",
+    "Wind uses a separate trial profile. Physics-driven gust rides support lateral steering and reciprocal travel, with safe bank recovery and a persistent charted deck."
   ],
   "original_godot_files_hash_verified": 105,
   "previous_release": {
-    "branch": "codex/drowned-bellways-lake",
-    "commit": "ad2ace4c5a3fec2fb075f2c1b88ea0f1d85f00ae",
-    "acceptance": "WATER_LAKE_BLUEPRINT.md",
-    "pull_request": "https://github.com/blackangry1-svg/Gauntlet-Shooter/pull/5"
+    "branch": "codex/fire-lake-bridge",
+    "commit": "4408ba1fdeeb9aaaa6a6bad6ba013bf43768f366",
+    "acceptance": "FIRE_LAKE_BLUEPRINT.md",
+    "pull_request": "https://github.com/blackangry1-svg/Gauntlet-Shooter/pull/6"
   },
   "earth_trial_implementation_commit": "4830ab600a7fd74d9971e260264e37702576aacb"
 }

@@ -210,15 +210,20 @@ func _run() -> void:
 		world.load_floor(index)
 		await process_frame
 		await physics_frame
-		var wide: bool = index in [1, 2]
+		var wide: bool = index in [1, 2, 3]
 		expect(world.cell_size == (9.0 if wide else 3.0) and world.get_floor_metrics(index)["wall_height"] == (5.4 if wide else 3.2), "floor" + str(index) + " independent corridor metrics")
 		expect(world.get_floor_spec(index) == original_specs[index - 1], "floor" + str(index) + " indexed descriptors unchanged after switching")
 		var gate_size := Vector3(8.9, 5.4, 0.5) if wide else Vector3(2.9, 2.7, 0.36)
 		expect(world.get_feature("key_gate").collider.shape.size == gate_size, "floor" + str(index) + " full-width gate")
 		expect(not world.is_safe_refuge(world.get_spawn_position()), "later floors retain original combat rules")
 		expect(world.current_floor_node.get_node_or_null("EarthDistantSkyline") == null, "Earth skyline remains floor-local")
-		var wall_uv: Vector3 = world._materials["wall" + str(index)].uv1_scale
-		expect(wall_uv.is_equal_approx(Vector3(3.0, 1.6875, 1.0) if wide else Vector3.ONE), "floor" + str(index) + " wall texture density")
+		var walls: MultiMeshInstance3D = world.current_floor_node.get_node("MazeWalls")
+		if index == 3:
+			var ruin := walls.material_override as ShaderMaterial
+			expect(ruin != null and ruin.shader == preload("res:/" + "/assets/wind_ruin.gdshader") and ruin.get_shader_parameter("wall") == true, "Wind walls use world-space masonry")
+		else:
+			var material := walls.material_override as StandardMaterial3D
+			expect(material != null and material.uv1_scale.is_equal_approx(Vector3(3.0, 1.6875, 1.0) if wide else Vector3.ONE), "floor" + str(index) + " wall texture density")
 	var hash = HashingContext.new()
 	hash.start(HashingContext.HASH_SHA256)
 	hash.update(FileAccess.get_file_as_bytes("res:/" + "/ELEMENTAL_LABYRINTHS_V1.json"))

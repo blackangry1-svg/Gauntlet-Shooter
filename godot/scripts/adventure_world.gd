@@ -14,6 +14,7 @@ const BELLCOURT_POSTERN := Vector2i(7, 6)
 const BELLCOURT_STONE_SPACING := 3.0
 const BELLCOURT_STEP_HEIGHT := 0.6
 
+const WindChasm = preload("res:/" + "/scripts/wind_chasm.gd")
 const ForgeLake = preload("res:/" + "/scripts/forge_lake.gd")
 const LAKE_ROOM := Rect2i(25, 5, 5, 7)
 const LAKE_BASIN := Rect2i(26, 6, 3, 5)
@@ -36,6 +37,7 @@ var bridge_visual: MeshInstance3D
 var _hazard_cells: Dictionary = {}
 var _hazard_clock: float = 0.0
 var _burn_cooldown: float = 0.0
+var _wind_recovery_bank := WindChasm.EAST
 var _underwater_environment: Environment
 var _prior_camera_environment: Environment
 var _materials: Dictionary = {}
@@ -78,6 +80,8 @@ func get_floor_spec(index: int) -> Dictionary:
 	spec["refuge_zones"] = _refuge_zones(spec, index)
 	if index == 2:
 		ForgeLake.shape_maze(spec)
+	elif index == 3:
+		WindChasm.shape_maze(spec)
 	spec["enemy_spawns"] = _enemy_spawns(spec, index)
 	if index == 0:
 		# Resolve legacy items and squads against their original maze before carving the court.
@@ -105,6 +109,7 @@ func load_floor(index: int) -> void:
 	bridge_deck = null
 	bridge_visual = null
 	current_floor = index
+	_wind_recovery_bank = WindChasm.EAST
 	cell_size = float(get_floor_metrics(index)["cell_size"])
 	active_spec = get_floor_spec(index)
 	grid.clear()
@@ -131,14 +136,15 @@ func load_floor(index: int) -> void:
 		feature.configure(self, definition)
 		current_floor_node.add_child(feature)
 		features[str(definition["id"])] = feature
-	if index == 2:
-		bridge_deck = features["lava_bridge"].fire_bridge.deck
-		bridge_visual = features["lava_bridge"].fire_bridge.flat
+	if index in [2, 3]:
+		var bridge_id := "wind_bridge" if index == 3 else "lava_bridge"
+		bridge_deck = features[bridge_id].fire_bridge.deck
+		bridge_visual = features[bridge_id].fire_bridge.flat
 	refresh_features()
 	floor_built.emit(index)
 
 func get_floor_metrics(index: int) -> Dictionary:
-	if index in [0, 1, 2]:
+	if index in [0, 1, 2, 3]:
 		return {"cell_size": 9.0, "wall_height": 5.4, "gate_size": Vector3(8.9, 5.4, 0.5)}
 	return {"cell_size": 3.0, "wall_height": 3.2, "gate_size": Vector3(2.9, 2.7, 0.36)}
 
@@ -202,6 +208,9 @@ func _lake_basin_cells() -> Array[Vector2i]:
 func _fire_deck_seated() -> bool:
 	return is_instance_valid(bridge_deck) and bridge_deck.collision_layer != 0 and state != null and state.has_flag(2, "bridge_lowered")
 
+func _wind_deck_seated() -> bool:
+	return is_instance_valid(bridge_deck) and bridge_deck.collision_layer != 0 and state != null and state.has_flag(3, "shortcut_open")
+
 func _compute_blocked_cells() -> Dictionary:
 	var blocked: Dictionary = {}
 	if active_spec.is_empty():
@@ -225,8 +234,11 @@ func _compute_blocked_cells() -> Dictionary:
 		for cell: Vector2i in ForgeLake.basin_cells():
 			if not seated or cell.x != ForgeLake.CENTER.x:
 				blocked[Maze.cell_key(cell)] = true
-	if current_floor == 3 and (state == null or not state.has_flag(current_floor, "wind_open")):
-		blocked[Maze.cell_key(Maze.point(markers["gate"]))] = true
+	if current_floor == 3:
+		var seated: bool = _wind_deck_seated()
+		for cell: Vector2i in WindChasm.gap_cells():
+			if not seated or cell.y != WindChasm.CENTER.y:
+				blocked[Maze.cell_key(cell)] = true
 	if current_floor == 4 and (state == null or not state.has_flag(current_floor, "arcane_open")):
 		blocked[Maze.cell_key(Maze.point(markers["gate"]))] = true
 	return blocked
@@ -265,7 +277,7 @@ func get_map_data() -> Dictionary:
 		markers.append({"id": definition["id"], "kind": definition["kind"], "cell": definition["cell"], "position": definition["position"], "name": definition.get("label", ""), "done": done})
 	if active_spec.has("markers"):
 		markers.append({"id": "guardian", "kind": "boss", "cell": Maze.point(active_spec["markers"]["boss"]), "position": active_spec["boss_spawn"], "name": active_spec["boss"], "done": state != null and state.has_flag(current_floor, "boss_defeated")})
-	return {"water_cells": _lake_basin_cells() if current_floor == 1 else [], "lava_cells": ForgeLake.basin_cells() if current_floor == 2 else [], "fire_bridge_cells": ForgeLake.deck_cells() if current_floor == 2 and _fire_deck_seated() else [], "grid": grid.duplicate(), "markers": markers, "size": grid.size(), "floor": current_floor, "cell_size": cell_size}
+	return {"chasm_cells": WindChasm.gap_cells() if current_floor == 3 else [], "wind_platform_cells": WindChasm.pad_cells() if current_floor == 3 else [], "wind_bridge_cells": WindChasm.bridge_cells() if current_floor == 3 and _wind_deck_seated() else [], "water_cells": _lake_basin_cells() if current_floor == 1 else [], "lava_cells": ForgeLake.basin_cells() if current_floor == 2 else [], "fire_bridge_cells": ForgeLake.deck_cells() if current_floor == 2 and _fire_deck_seated() else [], "grid": grid.duplicate(), "markers": markers, "size": grid.size(), "floor": current_floor, "cell_size": cell_size}
 
 func get_feature(id: String) -> Node:
 	return features.get(id)
@@ -323,10 +335,12 @@ func _feature_definitions(spec: Dictionary, index: int) -> Array[Dictionary]:
 	var key_kind: String = "water_key" if index == 1 else "key"
 	var key_position: Vector3 = cell_to_world_for_floor(key_cell, index) + (Vector3(0, LAKE_BED_Y + 1.0, 0) if index == 1 else Vector3(0, 0.55, 0))
 	result.append(_definition(index, "floor_key", key_kind, key_cell, str(spec["key"]), Color(1.0, 0.84, 0.15), {"flag": "key_collected", "position": key_position}))
-	result.append(_definition(index, "key_gate", "gate", gate, "Key gate", Color(0.6, 0.4, 0.15), {"flag": "gate_open", "position": cell_to_world_for_floor(gate, index) + Vector3(0, 2.7 if index in [0, 1, 2] else 1.35, 0), "rotation_y": door_rotation}))
-	result.append(_definition(index, "shortcut_gate", "shortcut", shortcut, "Return gate", Color(0.32, 0.6, 0.46), {"flag": "shortcut_open", "position": cell_to_world_for_floor(shortcut, index) + Vector3(0, 2.7 if index in [0, 1, 2] else 1.35, 0), "rotation_y": PI * 0.5 if shortcut.x % 2 == 0 else 0.0}))
+	result.append(_definition(index, "key_gate", "gate", gate, "Key gate", Color(0.6, 0.4, 0.15), {"flag": "gate_open", "position": cell_to_world_for_floor(gate, index) + Vector3(0, 2.7 if index in [0, 1, 2, 3] else 1.35, 0), "rotation_y": door_rotation}))
+	result.append(_definition(index, "shortcut_gate", "shortcut", shortcut, "Return gate", Color(0.32, 0.6, 0.46), {"flag": "shortcut_open", "position": cell_to_world_for_floor(shortcut, index) + Vector3(0, 2.7 if index in [0, 1, 2, 3] else 1.35, 0), "rotation_y": PI * 0.5 if shortcut.x % 2 == 0 else 0.0}))
 	if index == 2:
 		result.append(_definition(index, "return_lever", "fire_winch", ForgeLake.NORTH, "North return winch", Color(0.6, 0.77, 0.64), {"position": ForgeLake.WINCH, "flag": "shortcut_open"}))
+	elif index == 3:
+		result.append(_definition(3, "return_lever", "wind_winch", WindChasm.WEST, "West bridge windlass", Color(0.77, 0.65, 0.37), {"position": WindChasm.WINCH, "flag": "shortcut_open"}))
 	else:
 		result.append(_definition(index, "return_lever", "lever", Maze.point(markers["lever"]), "Return lever", Color(0.5, 0.9, 0.55), {"flag": "shortcut_open"}))
 	result.append(_definition(index, "merchant", "merchant", merchant_cell, "Captive tower smith", Color(0.85, 0.6, 0.32), {"flag": "merchant_free"}))
@@ -358,7 +372,7 @@ func _feature_definitions(spec: Dictionary, index: int) -> Array[Dictionary]:
 		result.append(_definition(index, "fletcher_cache", "fire_quiver", Vector2i(26, 21), "Foundry arrows", Color(0.69, 0.51, 0.30), {"position": Vector3(96.5, 0.72, 54.0)}))
 		result.append(_definition(index, "moon_grate", "secret_spear", secret_cell, "Moon-sealed grate", Color(0.6, 0.65, 0.8), {"flag": "moon_secret"}))
 	elif index == 3:
-		result.append(_definition(index, "wind_barrier", "wind_gate", gate, "Storm barrier", Color(0.6, 0.8, 0.95), {"flag": "wind_open", "position": cell_to_world_for_floor(gate, index) + Vector3(0, 1.35, 0.6), "rotation_y": door_rotation}))
+		WindChasm.add_features(self, result)
 	elif index == 4:
 		result.append(_definition(index, "arcane_barrier", "arcane_gate", gate, "True passage", Color(0.7, 0.4, 0.95), {"flag": "arcane_open", "position": cell_to_world_for_floor(gate, index) + Vector3(0, 1.35, 0.6), "rotation_y": door_rotation}))
 	if index < 4:
@@ -385,7 +399,7 @@ func _enemy_spawns(spec: Dictionary, index: int) -> Array[Dictionary]:
 	for z in range(spec["grid"].size()):
 		for x in range(str(spec["grid"][z]).length()):
 			var cell: Vector2i = Vector2i(x, z)
-			if (index == 1 and LAKE_BASIN.has_point(cell)) or (index == 2 and ForgeLake.BASIN.has_point(cell)):
+			if (index == 1 and LAKE_BASIN.has_point(cell)) or (index == 2 and ForgeLake.BASIN.has_point(cell)) or (index == 3 and WindChasm.GAP.has_point(cell)):
 				continue
 			if not Maze.is_open(spec["grid"], cell) or reserved.has(Maze.cell_key(cell)):
 				continue
@@ -431,11 +445,11 @@ func _material(key: String, color_value: Color, texture_name: String = "") -> St
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.roughness = 1.0
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	if key in ["wall0", "wall1", "wall2"]:
+	if key in ["wall0", "wall1", "wall2", "wall3"]:
 		material.uv1_scale = Vector3(3.0, 1.6875, 1.0)
-	elif key in ["floor0", "floor1", "floor2"]:
+	elif key in ["floor0", "floor1", "floor2", "floor3"]:
 		material.uv1_scale = Vector3(3.0, 3.0, 1.0)
-	if texture_name in ["aqueduct_floor.jpg", "aqueduct_wall.jpg"] or key in ["wall2", "floor2"]:
+	if texture_name in ["aqueduct_floor.jpg", "aqueduct_wall.jpg"] or key in ["wall2", "floor2", "wall3", "floor3"]:
 		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if not texture_name.is_empty():
 		var path: String = "res:/" + "/assets/textures/" + texture_name
@@ -492,8 +506,18 @@ func _build_geometry() -> void:
 	var floor_names: Array[String] = ["floor.jpg", "aqueduct_floor.jpg", "floor.jpg", "gale_floor.jpg", "throne_floor.jpg"]
 	var stage_wall_height: float = float(get_floor_metrics(current_floor)["wall_height"])
 	var stone_tint := Color(0.82, 0.75, 0.69) if current_floor == 2 else Color.WHITE
-	var wall_material: Material = _material("wall" + str(current_floor), stone_tint, wall_names[current_floor])
-	var floor_material: Material = _material("floor" + str(current_floor), stone_tint, floor_names[current_floor])
+	var wall_material: Material
+	var floor_material: Material
+	if current_floor == 3:
+		var paving := ShaderMaterial.new()
+		paving.shader = preload("res:/" + "/assets/wind_ruin.gdshader")
+		floor_material = paving
+		var masonry := paving.duplicate() as ShaderMaterial
+		masonry.set_shader_parameter("wall", true)
+		wall_material = masonry
+	else:
+		wall_material = _material("wall" + str(current_floor), stone_tint, wall_names[current_floor])
+		floor_material = _material("floor" + str(current_floor), stone_tint, floor_names[current_floor])
 	var wall_transforms: Array[Transform3D] = []
 	var floor_transforms: Array[Transform3D] = []
 	var sand_transforms: Array[Transform3D] = []
@@ -503,6 +527,9 @@ func _build_geometry() -> void:
 			omitted[Maze.cell_key(cell)] = true
 	elif current_floor == 2:
 		for cell: Vector2i in ForgeLake.basin_cells():
+			omitted[Maze.cell_key(cell)] = true
+	elif current_floor == 3:
+		for cell: Vector2i in WindChasm.gap_cells():
 			omitted[Maze.cell_key(cell)] = true
 	for z in range(grid.size()):
 		for x in range(grid[z].length()):
@@ -542,6 +569,8 @@ func _build_geometry() -> void:
 		for key in _hazard_cells:
 			var parts: PackedStringArray = str(key).split(":")
 			_box_visual("HotLava", cell_to_world(Vector2i(int(parts[0]), int(parts[1]))) + Vector3(0, 0.03, 0), Vector3(cell_size - 0.10, 0.04, cell_size - 0.10), _material("lava", Color(1.0, 0.94, 0.80), "forge_floor.jpg"))
+	if current_floor == 3:
+		WindChasm.build(self)
 
 func _build_bellcourt() -> void:
 	var origin := cell_to_world(BELLCOURT_DAIS)
@@ -764,6 +793,18 @@ func _physics_process(delta: float) -> void:
 				player.global_position = shore + Vector3.UP * 0.08
 				player.velocity = Vector3.ZERO
 				notify("The current carries you to shore. Find the Tide Charm to dive.")
+		if current_floor == 3 and WindChasm.ROOM.has_point(cell):
+			if player.is_on_floor() and player.global_position.y >= -0.1:
+				if cell.x == WindChasm.EAST.x:
+					_wind_recovery_bank = WindChasm.EAST
+				elif cell.x == WindChasm.WEST.x:
+					_wind_recovery_bank = WindChasm.WEST
+			if WindChasm.GAP.has_point(cell) and player.global_position.y < -6.0:
+				player.cancel_gust_ride()
+				var bank: Vector3 = cell_to_world(_wind_recovery_bank) + Vector3.UP * 0.08
+				player.global_position = bank if state != null and state.has_flag(3, "gate_open") else get_spawn_position()
+				player.velocity = Vector3.ZERO
+				notify("A rising current carries you back to shelter.")
 		if current_floor == 2 and _burn_cooldown <= 0.0:
 			var chasm: bool = ForgeLake.BASIN.has_point(cell) and player.global_position.y <= ForgeLake.LAVA_LEVEL + 0.05
 			if chasm or _hazard_cells.has(Maze.cell_key(cell)):

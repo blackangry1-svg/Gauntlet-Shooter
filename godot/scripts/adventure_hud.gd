@@ -402,6 +402,8 @@ func _return_notes() -> String:
 	return "" if notes.is_empty() else "PLACES TO REVISIT\n" + "\n".join(notes) + "\n\n"
 
 func _objective() -> String:
+	if player != null and player.is_riding_gust:
+		return "Gale Mantle • Steer with A/D or the left stick. The current carries you forward."
 	var floor: int = state.current_floor
 	if state.has_item("tower_heart"):
 		return "The tower heart is restored. Every floor remains open for missed secrets and upgrades."
@@ -410,6 +412,8 @@ func _objective() -> String:
 	if state.has_flag(floor, "boss_defeated"):
 		return "Guardian defeated. Explore sealed branches, visit the merchant, or use the lift to continue."
 	if not state.has_flag(floor, "key_collected"):
+		if floor == 3:
+			return "Find the Storm Key to unlock the Windglass chasm."
 		if floor == 2:
 			return "Find the Cinder Key. Its gate guards the south bank of the forge lake."
 		if floor == 1:
@@ -431,8 +435,12 @@ func _objective() -> String:
 		return "Cross the iron bridge and turn the north-bank winch to open the dry route back."
 	if floor == 2:
 		return "The return postern is open. Follow the forge maze to the Bellows Wyrm."
-	if floor == 3 and not state.has_flag(floor, "wind_open"):
-		return "Use the Gale Mantle at the storm barrier to enter the deeper maze."
+	if floor == 3:
+		if not state.has_flag(3, "wind_open"):
+			return "Use the blue wind vanes to ride four gusts across the chasm. Amber vanes lead back."
+		if not state.has_flag(3, "shortcut_open"):
+			return "Turn the winch on the west landing to lower the return bridge."
+		return "The return bridge is down. Follow the windward maze to its guardian."
 	if floor == 4 and not state.has_flag(floor, "arcane_open"):
 		return "Aether Sight reveals the true passage beyond this floor's key gate."
 	return "The deeper maze is open. Locate the return lever and defeat its elemental guardian."

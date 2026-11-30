@@ -1,8 +1,10 @@
 # Codex project handoff
 Updated 2026-11-30. The native game is godot/project.godot in this checkout. Codex maintains blackangry1-svg/Gauntlet-Shooter.
-The active branch is codex/fire-lake-bridge. It builds on codex/drowned-bellways-lake at ad2ace4 (draft PR 5).
+The active branch is codex/wind-chasm-crossing. It builds on codex/fire-lake-bridge at 4408ba1 (draft PR 6).
 
 ## Playing the current build
+
+Launch PlayWindChasm.cmd to start at the Wind entrance with the Gale Mantle and Valkyrie’s Spear on a separate, resumable save. Find the Storm Key, open the rim gate and face the first blue vane. Press E or the controller bottom face button to catch the current. Look toward the next landing and trim with A/D or the left stick. Blue vanes carry you west across three islands. Amber vanes carry you back. At the west landing, use the windlass to unfold the timber bridge and open the entrance postern. The Roc of the Broken Sky still guards the exit.
 
 Launch PlayFireLake.cmd to start at the Fire entrance on a separate save with an equipped Tidewood Bow, Dexterity 6, eighteen arrows and the Ember Sigil. Open the southern gate with the Cinder Key. From the south bank, aim at the pale ring on the eastern chain lever and fire a light bow shot. The arrow rack at the bank has three spares for an empty quiver. Cross the lowered bridge, face the north-bank winch and press E (controller bottom face button). The winch opens the postern at the entrance. Follow the remaining maze to the Bellows Wyrm.
 
@@ -20,7 +22,17 @@ The journal shows explored terrain, landmark symbols and clues for mechanisms th
 Unreadable or newer saves are preserved. When necessary the game opens a separate recovery slot and reports it on startup. Access errors keep the session read-only. Checkpoint rest now persists supplies and position together and reports a failed write in the refuge menu.
 The shared enemy path field uses topology revisions. Idle actors use cached navigation, and leaving a protected refuge reactivates reachable hunters. Earth caps active regulars at 8, 10 or 12 by quality setting, plus one boss. Other floors use 8 regulars. The shared projectile cap is 24, including at most 12 hostile shots.
 
-## Fire verification
+## Wind verification
+
+Godot 4.7.2 passed 1,010 checks across eleven suites and 75 scripted rendered checks across the two Wind presets and five-floor tour. The 109 Wind checks exercise all four outbound and return gusts through player input, the three distinct landing heights, 1.70 metres of actual sideways steering, failed jumps, an island fall, a mid-flight floor change, saved and legacy bridges, both live chart widgets and a real walk back. The crossing measured 131.3 metres outward and 131.4 metres in reverse. The direct bridge return measured 71.8 metres, saving 59.6 metres across the room. Physics sweeps checked 388 dry corridor legs, including the 32-leg west-bank route back to the refuge once the windlass opens the original postern.
+
+At the east rim, with eight active regular enemies and twelve hostile projectiles, 240 frames after warm-up measured 16.7 ms median and 17.8 ms p95 on Balanced, and 22.4 ms median and 23.3 ms p95 on Low Power. During the four actual flights the Balanced sample measured 16.7 ms median and 17.7 ms p95 over 517 frames. Low Power measured 22.2 ms median and 22.5 ms p95 over 391 frames. Both ran in a 1280 by 720 window on an Intel Core i5-1035G1 with Intel UHD graphics. The short scripted samples cover this view and traversal. Physical controller feel and extended play remain open playtest questions.
+
+Wind alone uses a storm sky, layered cliff faces, static cloud shelves and batched animated current ribbons. The timber panels animate when the windlass lowers them. The existing Water, Fire and campaign saves remain readable. The Wind trial starts with its own checkpoint and unlocked Gale Mantle. Isolated copies of the two personal journey profiles booted with matching hashes.
+
+WIND_CHASM_BLUEPRINT.md describes the route and contracts. Run tools/codex/check_godot.py and tools/codex/check_earth_trial.py with --godot and the local engine executable. Recent evidence is under .codex-local/wind-chasm.
+
+## Earlier Fire verification
 
 Godot 4.7.2 passed 900 checks across ten suites and 61 scripted rendered checks across both Fire presets and the five-floor tour. The 62 focused Fire assertions include an arrow hit from 31.7 metres, 71.5 metres of player movement across the deck in both directions, 430 dry capsule legs, falling into lava, recovery on the south shore, finite ammunition, old saves and permanent unlocks. Opening the postern shortens the dry return by 36 nine-metre legs (324 metres). The campaign checks both map widgets as the animated bridge seats.
 

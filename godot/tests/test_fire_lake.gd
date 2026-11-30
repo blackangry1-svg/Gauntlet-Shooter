@@ -279,7 +279,7 @@ func _run() -> void:
 	await _check_forge_fitting()
 	world.load_floor(3)
 	await physics_frame
-	_check(world.cell_size == 3.0 and world.get_map_data().get("lava_cells", []).is_empty() and world.get_feature("fletcher_cache") == null, "Air retains its original scale and clears lake-specific state")
+	_check(world.cell_size == 9.0 and world.get_map_data().get("lava_cells", []).is_empty() and world.get_feature("fletcher_cache") == null, "Wind uses wide passages and clears Fire-specific state")
 	print("FIRE_LAKE_RESULT checks=", checks, " failures=", failures, " locked_legs=", long_route.size() - 1, " open_legs=", short_route.size() - 1, " physical_legs=", swept, " crossed_m=", snappedf(crossed_metres, 0.1), " shot_m=", snappedf(flight, 0.1))
 	await state.finish_audio_for_exit()
 	quit(1 if failures > 0 else 0)

@@ -217,6 +217,7 @@ func _test_main_transitions() -> void:
 	game.hud.refresh_floor()
 	game.hud._update_map()
 	_check("rebuilding HUD hydrates discovered map tiles from the active profile", game.hud.full_map.seen.has(shore_cell) and game.hud.full_map.seen.has(Vector2i(5, 9)))
+	await _check_fire_chart(game, shared)
 	current_scene = null
 	game.queue_free()
 	await physics_frame
@@ -224,6 +225,23 @@ func _test_main_transitions() -> void:
 	shared.save_path = original_path
 	_check("transition fixture restores isolated autoload snapshot", shared.restore_snapshot(original_snapshot))
 	shared.auto_save_enabled = original_autosave
+
+func _check_fire_chart(game: Node3D, shared: Node) -> void:
+	shared.defeat_boss(0)
+	shared.defeat_boss(1)
+	shared.change_floor(2)
+	await physics_frame
+	await physics_frame
+	_freeze_main(game)
+	var firing_bank := Vector2i(25, 21)
+	var span := Vector2i(25, 19)
+	game.player.global_position = game.world.cell_to_world(firing_bank) + Vector3.UP * 0.08
+	shared.set_flag(2, "gate_open")
+	await create_timer(0.2).timeout
+	_check("both discovered Fire charts show the gap before the arrow", game.hud.mini.map_data["fire_bridge_cells"].is_empty() and game.hud.full_map.seen.has(span) and game.hud.full_map.map_data["lava_cells"].has(span))
+	game.world.get_feature("bridge_lever").hit_weapon("bow")
+	await create_timer(1.2).timeout
+	_check("waiting on the bank refreshes both charts when the animated bridge seats", game.hud.mini.map_data["fire_bridge_cells"].size() == 3 and game.hud.full_map.map_data["fire_bridge_cells"].has(span) and game.hud.last_cell == firing_bank)
 
 func _run() -> void:
 	stage = Node3D.new()
@@ -306,13 +324,13 @@ func _run() -> void:
 	_check("Sun seal remains hidden until Air reveals aether sight", not state.has_item("sun_seal"))
 
 	await _load(2)
-	_check("raised bridge lacks a physical deck", world.bridge_deck.collision_layer == 0 and not world.bridge_visual.visible)
+	_check("raised bridge offers no crossing", not world.is_walkable(Vector2i(25, 19)) and world.get_map_data()["fire_bridge_cells"].is_empty())
+	await _open_key_gate()
 	_feature("bridge_lever").hit_weapon("sword")
 	_check("Fire mechanism rejects wrong weapon", not state.has_flag(2, "bridge_lowered"))
 	_feature("bridge_lever").hit_weapon("bow")
-	await physics_frame
-	_check("bow mechanism lowers visible collidable lava bridge", state.has_flag(2, "bridge_lowered") and world.bridge_deck.collision_layer == 1 and world.bridge_visual.visible and _feature("lava_bridge").collision_layer == 0)
-	await _open_key_gate()
+	await create_timer(1.1, true, true).timeout
+	_check("bow mechanism lowers visible collidable lava bridge", state.has_flag(2, "bridge_lowered") and world.bridge_deck.collision_layer == 1 and world.bridge_visual.visible and world.is_walkable(Vector2i(25, 19)))
 	_feature("moon_grate").hit_weapon("sword")
 	_check("Moon grate rejects wrong weapon", not state.has_item("moon_seal"))
 	await _defeat_guardian(2)

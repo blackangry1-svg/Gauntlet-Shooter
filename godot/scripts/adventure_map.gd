@@ -35,6 +35,12 @@ func _draw() -> void:
 	for cell: Vector2i in map_data.get("water_cells", []):
 		if seen.has(cell):
 			draw_rect(Rect2(Vector2(cell) * step, Vector2.ONE * step), Color(0.12, 0.46, 0.62))
+	for cell: Vector2i in map_data.get("lava_cells", []):
+		if seen.has(cell):
+			draw_rect(Rect2(Vector2(cell) * step, Vector2.ONE * step), Color(0.80, 0.29, 0.095))
+	for cell: Vector2i in map_data.get("fire_bridge_cells", []):
+		if seen.has(cell):
+			draw_rect(Rect2(Vector2(cell) * step, Vector2.ONE * step), Color(0.78, 0.70, 0.53))
 	for marker: Dictionary in map_data.get("markers", []):
 		var cell: Vector2i = marker["cell"]
 		if seen.has(cell) and not str(marker.get("name", "")).is_empty():

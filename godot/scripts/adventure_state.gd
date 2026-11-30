@@ -37,7 +37,7 @@ var hero_attributes: Dictionary = {"strength": 5, "dexterity": 5, "focus": 5}
 var _legacy_attunement: Dictionary = {}
 var save_path: String = "user:/" + "/adventure_v1.json"
 const MAX_RECOVERY_SLOTS: int = 4
-var water_lake_trial: bool = false
+var lake_trial_floor: int = 0
 var startup_notice: String = ""
 var last_checkpoint_saved := true
 var _save_read_only: bool = false
@@ -54,9 +54,15 @@ func _ready() -> void:
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--adventure-save="):
 			save_path = argument.trim_prefix("--adventure-save=")
-	water_lake_trial = "--water-lake-trial" in OS.get_cmdline_user_args()
-	if water_lake_trial and not (save_path.contains(".codex-local") and save_path.get_file() == "water_lake_trial_v1.json"):
-		save_path = "user:/" + "/water_lake_trial_v1.json"
+	var arguments := OS.get_cmdline_user_args()
+	if "--fire-lake-trial" in arguments:
+		lake_trial_floor = 2
+	elif "--water-lake-trial" in arguments:
+		lake_trial_floor = 1
+	if lake_trial_floor > 0:
+		var trial_name := "fire_lake_trial_v1.json" if lake_trial_floor == 2 else "water_lake_trial_v1.json"
+		if not (save_path.contains(".codex-local") and save_path.get_file() == trial_name):
+			save_path = "user:/" + "/" + trial_name
 	_open_journey()
 
 func _open_journey() -> void:
@@ -78,15 +84,15 @@ func _open_journey() -> void:
 		if diagnostic.has("newer_schema"):
 			reason = "Your save belongs to a newer game version."
 		elif not FileAccess.file_exists(save_path) and not FileAccess.file_exists(save_path + ".bak"):
-			if water_lake_trial:
-				_begin_water_trial()
+			if lake_trial_floor > 0:
+				_begin_lake_trial(lake_trial_floor)
 			else:
 				new_game()
 			return
 	_save_read_only = true
 	startup_notice = "All recovery slots contain unreadable saves. Your original files are preserved. Restore a valid save and relaunch."
 
-func _begin_water_trial() -> void:
+func _begin_lake_trial(floor_index: int) -> void:
 	var resume_autosave: bool = auto_save_enabled
 	auto_save_enabled = false
 	new_game()
@@ -95,8 +101,12 @@ func _begin_water_trial() -> void:
 	defeat_boss(0)
 	level_up("strength")
 	equip_weapon("sword")
-	change_floor(1)
-	set_checkpoint(1, Vector2i(1, 1))
+	if floor_index == 2:
+		defeat_boss(1)
+		level_up("dexterity")
+		equip_weapon("bow")
+	change_floor(floor_index)
+	set_checkpoint(floor_index, Vector2i(1, 1))
 	auto_save_enabled = resume_autosave
 	_changed(true)
 
@@ -235,6 +245,17 @@ func level_up(attribute: String) -> bool:
 
 func weapon_requirements(id: String) -> Dictionary:
 	return WEAPON_REQUIREMENTS.get(id, {}).duplicate(true)
+
+func can_fit_forge_bow() -> bool:
+	return current_floor == 2 and hero_level == MAX_HERO_LEVEL and has_flag(2, "gate_open") and not has_flag(2, "bridge_lowered") and has_item("bow") and not can_equip("bow")
+
+func fit_forge_bow() -> bool:
+	if not can_fit_forge_bow():
+		return false
+	# The save format stores individual weapon attunements under this historical name.
+	_legacy_attunement["bow"] = true
+	_changed(true)
+	return true
 
 func can_equip(id: String) -> bool:
 	if not id in WEAPONS or not has_item(id):

@@ -1,4 +1,4 @@
-param([switch]$Editor, [switch]$WaterLake)
+param([switch]$Editor, [switch]$WaterLake, [switch]$FireLake)
 $ErrorActionPreference = 'Stop'
 $projectRoot = Join-Path $PSScriptRoot 'godot'
 $godotCommand = Get-Command godot -ErrorAction SilentlyContinue
@@ -16,5 +16,6 @@ if (-not $Editor -and -not (Test-Path -LiteralPath $classCache -PathType Leaf)) 
 }
 $gameArguments = @('--path', $projectRoot)
 if ($Editor) { $gameArguments += '--editor' }
-if ($WaterLake) { $gameArguments += @('--', '--water-lake-trial') }
+if ($FireLake) { $gameArguments += @('--', '--fire-lake-trial') }
+elseif ($WaterLake) { $gameArguments += @('--', '--water-lake-trial') }
 & $godotPath @gameArguments

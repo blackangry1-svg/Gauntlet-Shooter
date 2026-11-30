@@ -195,9 +195,9 @@ func _run() -> void:
 	await process_frame
 	await physics_frame
 	var fire_spec: Dictionary = world.get_floor_spec(2)
-	var fire_gate: Vector2i = Maze.point(fire_spec["markers"]["gate"])
-	expect(not world.is_walkable(fire_gate), "raised bridge blocks main boss route")
-	expect(world.bridge_deck.collision_layer == 0 and not world.bridge_visual.visible, "raised bridge has no deck physics")
+	var fire_span := Vector2i(25, 19)
+	expect(not world.is_walkable(fire_span), "raised bridge blocks Fire lake route")
+	expect(not world.is_walkable(fire_span) and world.get_map_data()["fire_bridge_cells"].is_empty(), "raised bridge offers no crossing")
 	world.get_feature("floor_key").interact(player)
 	world.get_feature("key_gate").interact(player)
 	world.get_feature("bridge_lever").hit_weapon("staff")
@@ -205,24 +205,23 @@ func _run() -> void:
 	state.acquire_item("bow")
 	await physics_frame
 	var raised_lever: Node = world.get_feature("bridge_lever")
-	var raised_far_cell: Vector2i = Maze.point(fire_spec["markers"]["lever"])
-	var raised_approach: Vector2i = fire_gate + (fire_gate - raised_far_cell)
+	var raised_approach := Vector2i(25, 21)
 	var raised_query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(world.cell_to_world(raised_approach) + Vector3(0, 1.5, 0), raised_lever.global_position, 9)
 	var raised_hit: Dictionary = world.get_world_3d().direct_space_state.intersect_ray(raised_query)
 	expect(not raised_hit.is_empty() and raised_hit["collider"] == raised_lever, "raised bridge permits the required bow shot")
 	var raised_revision: int = int(world.get_navigation_data()["revision"])
 	world.get_feature("bridge_lever").hit_weapon("bow")
+	await create_timer(1.1, true, true).timeout
 	expect(world.get_navigation_data()["revision"] > raised_revision, "bridge opening changes topology revision")
-	expect(world.is_walkable(fire_gate), "bow lever connects Fire boss route")
+	expect(world.is_walkable(fire_span), "bow lever connects Fire boss route")
 	expect(world.bridge_deck.collision_layer == 1 and world.bridge_visual.visible, "lowered deck is physical")
 	await physics_frame
-	var gate_position: Vector3 = world.cell_to_world(fire_gate)
+	var gate_position: Vector3 = world.cell_to_world(fire_span)
 	var deck_query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(gate_position + Vector3(0, 1, 0), gate_position + Vector3(0, -1, 0), 1)
 	var deck_hit: Dictionary = world.get_world_3d().direct_space_state.intersect_ray(deck_query)
 	expect(not deck_hit.is_empty() and deck_hit["collider"] == world.bridge_deck, "bridge floor ray hits actual lowered deck")
 	var lever: Node = world.get_feature("bridge_lever")
-	var far_cell: Vector2i = Maze.point(fire_spec["markers"]["lever"])
-	var approach: Vector2i = fire_gate + (fire_gate - far_cell)
+	var approach := Vector2i(25, 21)
 	var bow_query: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(world.cell_to_world(approach) + Vector3(0, 1.5, 0), lever.global_position, 9)
 	var lever_hit: Dictionary = world.get_world_3d().direct_space_state.intersect_ray(bow_query)
 	expect(not lever_hit.is_empty() and lever_hit["collider"] == lever, "chain ring has clear bow line from near shore")
@@ -250,7 +249,7 @@ func _run() -> void:
 		world._burn_cooldown = 0.0
 		world._physics_process(0.2)
 		expect(is_equal_approx(player.hp, 100.0 - (4.0 - float(tier))), "Sigil tier%d shallow lava exact effect" % tier)
-		player.position = world.cell_to_world(fire_gate) + Vector3(0, -0.5, 0)
+		player.position = world.cell_to_world(Vector2i(24, 19)) + Vector3(0, -1.8, 0)
 		player.hp = 100.0
 		world._burn_cooldown = 0.0
 		world._physics_process(0.2)

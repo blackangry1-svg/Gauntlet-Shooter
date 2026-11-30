@@ -216,7 +216,7 @@ func _run() -> void:
 	_check(state.load_game(), "Water progress loads from disk")
 	world.load_floor(2)
 	await physics_frame
-	_check(world.cell_size == 3.0 and world.get_feature("lake_winch") == null, "Fire retains original scale and features")
+	_check(world.cell_size == 9.0 and world.get_feature("lake_winch") == null and world.get_map_data().get("water_cells", []).is_empty(), "Fire uses its own widened floor without Water features")
 	world.load_floor(1)
 	await physics_frame
 	await physics_frame

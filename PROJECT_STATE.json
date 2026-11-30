@@ -6,8 +6,8 @@
   "canonical_game": "godot/project.godot",
   "legacy_browser": "repository root",
   "repository": "blackangry1-svg/Gauntlet-Shooter",
-  "branch": "codex/drowned-bellways-lake",
-  "base_branch": "codex/earth-chamber-audit",
+  "branch": "codex/fire-lake-bridge",
+  "base_branch": "codex/drowned-bellways-lake",
   "local_history_preserved": "b19de8ea5552ee7378f24c01ad2070544bfcc0e8",
   "remote_main_at_capture": "28de50b1f283cc5046ff4b2f616fb70f17af3767",
   "backup": ".codex-local\\backups\\Gauntlet_Before_Codex_2026-10-10.zip",
@@ -86,22 +86,23 @@
       }
     },
     "evidence": "CODEX_HANDOFF.md",
-    "headless_report": ".codex-local/water-lake/integrated/report.json",
+    "headless_report": ".codex-local/fire-lake/integrated/report.json",
     "physical_input": "User playtest pending",
-    "integrated_assertions_passed": 836,
+    "integrated_assertions_passed": 900,
     "rendered_checks": 61,
     "suites": {
       "legacy": 95,
       "state": 93,
       "world": 177,
       "combat": 92,
-      "campaign": 91,
+      "campaign": 93,
       "progression": 86,
       "earth_physics": 107,
       "bellcourt": 28,
-      "water_lake": 67
+      "water_lake": 67,
+      "fire_lake": 62
     },
-    "acceptance_note": "Water lake and map verified with the real Godot physics world and a scripted player. Timings sample the east landing on Intel UHD. The regular and Earth save/backup files retained their original hashes.",
+    "acceptance_note": "Actual player arrows, animated bridge collision, lava damage and recovery, live chart, far-side shortcut, finite ammo and legacy save restoration passed in Godot.",
     "errors": 0,
     "warnings": [],
     "water_lake_render": {
@@ -123,6 +124,27 @@
         "p95": 25.009
       },
       "evidence": ".codex-local/water-lake"
+    },
+    "fire_lake_render": {
+      "hardware": "Intel Core i5-1035G1 / Intel UHD Graphics",
+      "window": [
+        1280,
+        720
+      ],
+      "warmup_frames": 120,
+      "measured_frames": 240,
+      "regular_active": 8,
+      "hostile_projectiles": 12,
+      "total_projectiles_peak": 14,
+      "balanced_ms": {
+        "median": 16.504,
+        "p95": 21.686
+      },
+      "low_power_ms": {
+        "median": 22.278,
+        "p95": 23.766
+      },
+      "evidence": ".codex-local/fire-lake"
     }
   },
   "implementation_backlog": [
@@ -130,7 +152,7 @@
     "Design additional elemental chambers using courtyard feedback",
     "Integrate reviewed creature artwork and animation"
   ],
-  "next_milestone": "Playtest Water navigation, swimming aim and return-route readability from the Water entrance",
+  "next_milestone": "Playtest the south-bank sight line, bridge crossing and return to the Fire entrance",
   "handoff": "CODEX_HANDOFF.md",
   "asset_catalog": "godot/ASSET_CATALOG_V1.json",
   "migration_commit": "a6ea40e9dedab32c5e7ce31a8825bddfdbe02a43",
@@ -144,7 +166,7 @@
     "errors": 0,
     "warnings": 0
   },
-  "implemented_milestone": "Drowned Bellways underground lake and keyed return sluice",
+  "implemented_milestone": "Ember Oathforge lava lake, bow-operated drawbridge and return postern",
   "implemented_features": [
     "Shore driftwood opening; sword and buckler, finite bow/staff ammunition, spear",
     "Five distinct 31x31 labyrinths with keys, gates, shortcuts, bosses and lift revisits",
@@ -161,14 +183,16 @@
     "Persistent chart, readable landmark symbols and journal return clues",
     "Safe recovery slots, single checkpoint persistence and cached idle navigation",
     "Nine-metre Water passages, two bronze diving bells, charted lake cells and a keyed winch with a persistent 144-metre shortcut.",
-    "Dedicated Water trial profile and dry respawn for old flooded checkpoints."
+    "Dedicated Water trial profile and dry respawn for old flooded checkpoints.",
+    "Nine-metre Fire passages open onto a 63 by 27 metre lava lake. One arrow lowers a 27-metre hinged bridge. The north-bank winch shortens the return by 324 metres.",
+    "A separate Fire trial starts with the bow equipped. An empty-quiver rack supports missed shots and a draw aid permits a capped low-Dexterity hero to solve the bridge."
   ],
   "original_godot_files_hash_verified": 105,
   "previous_release": {
-    "branch": "codex/earth-chamber-audit",
-    "commit": "aca59261e480b1d88e7800a23a7ae1e66813a332",
-    "acceptance": "BELLCOURT_BLUEPRINT.md",
-    "pull_request": "https://github.com/blackangry1-svg/Gauntlet-Shooter/pull/4"
+    "branch": "codex/drowned-bellways-lake",
+    "commit": "ad2ace4c5a3fec2fb075f2c1b88ea0f1d85f00ae",
+    "acceptance": "WATER_LAKE_BLUEPRINT.md",
+    "pull_request": "https://github.com/blackangry1-svg/Gauntlet-Shooter/pull/5"
   },
   "earth_trial_implementation_commit": "4830ab600a7fd74d9971e260264e37702576aacb"
 }

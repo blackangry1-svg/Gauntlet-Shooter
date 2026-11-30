@@ -1,13 +1,13 @@
 {
   "schema_version": 2,
-  "date": "2026-10-12",
+  "date": "2026-11-30",
   "owner": "Codex",
   "status": "ACTIVE_CODEX",
   "canonical_game": "godot/project.godot",
   "legacy_browser": "repository root",
   "repository": "blackangry1-svg/Gauntlet-Shooter",
-  "branch": "codex/earth-width-trial",
-  "base_branch": "codex/elemental-overhaul",
+  "branch": "codex/earth-chamber-audit",
+  "base_branch": "codex/earth-width-trial",
   "local_history_preserved": "b19de8ea5552ee7378f24c01ad2070544bfcc0e8",
   "remote_main_at_capture": "28de50b1f283cc5046ff4b2f616fb70f17af3767",
   "backup": ".codex-local\\backups\\Gauntlet_Before_Codex_2026-10-10.zip",
@@ -16,112 +16,100 @@
   "selected_artwork_hashes_verified": 35,
   "runtime": {
     "engine": "4.7.2.stable.official.ed1daf0bf",
-    "integrated_validation": "PASS",
-    "integrated_assertions_passed": 707,
-    "errors": 0,
-    "warnings": [
-      {
-        "check": "test_suite",
-        "warnings": [
-          "WARNING: 2 ObjectDB instances were leaked at exit (run with `--verbose` for details)."
+    "render_samples": {
+      "balanced-final.log": {
+        "checks": 22,
+        "errors": [],
+        "samples": [
+          {
+            "floor": 0,
+            "median_ms": 16.645,
+            "p95_ms": 19.029,
+            "peak_active": 10,
+            "peak_hostile": 12
+          }
+        ]
+      },
+      "low-final.log": {
+        "checks": 23,
+        "errors": [],
+        "samples": [
+          {
+            "floor": 0,
+            "median_ms": 22.269,
+            "p95_ms": 24.386,
+            "peak_active": 8,
+            "peak_hostile": 12
+          }
+        ]
+      },
+      "all-floors.log": {
+        "checks": 33,
+        "errors": [],
+        "samples": [
+          {
+            "floor": 0,
+            "median_ms": 16.603,
+            "p95_ms": 19.471,
+            "peak_active": 10,
+            "peak_hostile": 0
+          },
+          {
+            "floor": 1,
+            "median_ms": 16.649,
+            "p95_ms": 18.008,
+            "peak_active": 8,
+            "peak_hostile": 3
+          },
+          {
+            "floor": 2,
+            "median_ms": 16.659,
+            "p95_ms": 17.72,
+            "peak_active": 8,
+            "peak_hostile": 3
+          },
+          {
+            "floor": 3,
+            "median_ms": 16.702,
+            "p95_ms": 17.806,
+            "peak_active": 8,
+            "peak_hostile": 3
+          },
+          {
+            "floor": 4,
+            "median_ms": 16.643,
+            "p95_ms": 17.891,
+            "peak_active": 8,
+            "peak_hostile": 5
+          }
         ]
       }
-    ],
-    "render": "PASS_REAL_OPENGL",
-    "hardware": "Intel Core i5-1035G1 / Intel UHD Graphics",
-    "default_render_scale": 0.75,
-    "default_frame_cap": 60,
-    "awake_regular_budgets": {
-      "earth": {
-        "low": 8,
-        "balanced": 10,
-        "native": 12
-      },
-      "other_floors": 8
     },
-    "low_power_preset": "60 percent rendering /45FPS /8regular",
-    "balanced_projectile_load_sample": {
-      "active_actors": 10,
-      "floor": 0,
-      "frame_ms_median": 17.196,
-      "frame_ms_p95": 19.407,
-      "max_draw_calls": 59,
-      "max_hostile_projectiles": 12,
-      "max_nodes": 733,
-      "max_projectiles": 12,
-      "max_regular_active": 10,
-      "physics_ms_p95": 5.458,
-      "process_ms_p95": 21.126,
-      "scripted_projectile_load": true,
-      "simulation": {
-        "ai_max_usec": 1522,
-        "ai_ticks": 69,
-        "ai_usec": 802,
-        "awake_budget": 10,
-        "bosses": 1,
-        "cap_denied": 15,
-        "earth_trial": true,
-        "fleeing": 7,
-        "flow_build_max_usec": 1476,
-        "flow_build_usec": 1476,
-        "flow_builds": 4,
-        "groups_active": 4,
-        "hostile_projectiles": 12,
-        "path_cells": 458,
-        "projectiles": 12,
-        "pursuing": 0,
-        "regular_active": 10,
-        "regular_peak": 10,
-        "regular_total": 25,
-        "separation_pairs": 45
-      }
+    "evidence": "CODEX_HANDOFF.md",
+    "headless_report": ".codex-local/bellcourt/integrated/report.json",
+    "physical_input": "User playtest pending",
+    "integrated_assertions_passed": 768,
+    "rendered_checks": 78,
+    "suites": {
+      "legacy": 95,
+      "state": 93,
+      "world": 177,
+      "combat": 92,
+      "campaign": 90,
+      "progression": 86,
+      "earth_physics": 107,
+      "bellcourt": 28
     },
-    "low_power_projectile_load_sample": {
-      "active_actors": 8,
-      "floor": 0,
-      "frame_ms_median": 22.2,
-      "frame_ms_p95": 23.764,
-      "max_draw_calls": 59,
-      "max_hostile_projectiles": 12,
-      "max_nodes": 733,
-      "max_projectiles": 12,
-      "max_regular_active": 8,
-      "physics_ms_p95": 2.058,
-      "process_ms_p95": 18.311,
-      "scripted_projectile_load": true,
-      "simulation": {
-        "ai_max_usec": 1795,
-        "ai_ticks": 87,
-        "ai_usec": 466,
-        "awake_budget": 8,
-        "bosses": 1,
-        "cap_denied": 17,
-        "earth_trial": true,
-        "fleeing": 5,
-        "flow_build_max_usec": 3927,
-        "flow_build_usec": 3927,
-        "flow_builds": 4,
-        "groups_active": 3,
-        "hostile_projectiles": 12,
-        "path_cells": 458,
-        "projectiles": 12,
-        "pursuing": 0,
-        "regular_active": 8,
-        "regular_peak": 8,
-        "regular_total": 25,
-        "separation_pairs": 28
-      }
-    },
-    "physical_input": "USER_PLAYTEST_PENDING",
-    "evidence": "EARTH_WIDTH_ACCEPTANCE_V1.json"
+    "acceptance_note": "Both existing campaign profiles booted from byte-identical isolated copies. Local input tests exercised actual hero jump physics and interaction rays.",
+    "errors": 0,
+    "warnings": []
   },
   "implementation_backlog": [
-    "Human first-floor corridor comfort, group combat and save/reload test",
-    "Large boss/horde chambers, lakes and parkour after width acceptance",
-    "Physical controller feel and long-session balance",
-    "Reviewed creature/source artwork integration and animation polish"
+    "Physical controller and long-session balance playtest",
+    "Design additional elemental chambers using courtyard feedback",
+    "Integrate reviewed creature artwork and animation"
   ],
-  "next_milestone": "User Earth width trial; then design larger breakaway chambers, lakes and parkour",
+  "next_milestone": "Playtest Bellcourt group combat and jump readability before extending this room style",
   "handoff": "CODEX_HANDOFF.md",
   "asset_catalog": "godot/ASSET_CATALOG_V1.json",
   "migration_commit": "a6ea40e9dedab32c5e7ce31a8825bddfdbe02a43",
@@ -129,13 +117,13 @@
   "legacy_runtime": {
     "engine": "4.7.2.stable.official.ed1daf0bf",
     "import": "PASS",
-    "assertions_passed": 94,
-    "assertions_total": 94,
+    "assertions_passed": 95,
+    "assertions_total": 95,
     "main_scene_boot": "PASS_120_ITERATIONS",
     "errors": 0,
     "warnings": 0
   },
-  "implemented_milestone": "First-floor9m corridor and grouped combat trial with hero XP/attribute progression",
+  "implemented_milestone": "Warden's Bellcourt and dungeon exploration audit",
   "implemented_features": [
     "Shore driftwood opening; sword and buckler, finite bow/staff ammunition, spear",
     "Five distinct 31x31 labyrinths with keys, gates, shortcuts, bosses and lift revisits",
@@ -147,15 +135,17 @@
     "Relic tiers improve dive speed, fire protection, dodge economy and magical map sight",
     "Earth9m/5.4m maze geometry with physical full-width gates and skyline",
     "Mixed squads, level-aware hunting/retreat and safe refuges with bounded8/10/12activation",
-    "Schema2 XP/stat progression, legacy attunement, atomic kill loot and separate first-floor test save"
+    "Schema2 XP/stat progression, legacy attunement, atomic kill loot and separate first-floor test save",
+    "Optional 27-metre Earth courtyard with three jump plinths, bell, persistent postern and one-time reward",
+    "Persistent chart, readable landmark symbols and journal return clues",
+    "Safe recovery slots, single checkpoint persistence and cached idle navigation"
   ],
   "original_godot_files_hash_verified": 105,
   "previous_release": {
-    "branch": "codex/elemental-overhaul",
-    "acceptance": "OVERHAUL_ACCEPTANCE_V1.json",
-    "pull_request": "https://github.com/blackangry1-svg/Gauntlet-Shooter/pull/2"
+    "branch": "codex/earth-width-trial",
+    "commit": "658de1561e3388309a84b5885ababbfe8b9c39b6",
+    "acceptance": "EARTH_WIDTH_ACCEPTANCE_V1.json",
+    "pull_request": "https://github.com/blackangry1-svg/Gauntlet-Shooter/pull/3"
   },
-  "pull_request_number": 3,
-  "pull_request_url": "https://github.com/blackangry1-svg/Gauntlet-Shooter/pull/3",
   "earth_trial_implementation_commit": "4830ab600a7fd74d9971e260264e37702576aacb"
 }

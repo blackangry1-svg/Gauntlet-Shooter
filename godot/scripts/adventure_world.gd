@@ -9,6 +9,11 @@ signal refuge_requested
 
 var Maze = load("res:/" + "/scripts/adventure_maze.gd")
 var Feature = load("res:/" + "/scripts/adventure_feature.gd")
+const BELLCOURT_DAIS := Vector2i(6, 8)
+const BELLCOURT_POSTERN := Vector2i(7, 6)
+const BELLCOURT_STONE_SPACING := 3.0
+const BELLCOURT_STEP_HEIGHT := 0.6
+
 var state: Node
 var current_floor: int = 0
 var current_floor_node: Node3D
@@ -63,6 +68,11 @@ func get_floor_spec(index: int) -> Dictionary:
 	spec["features"] = _feature_definitions(spec, index)
 	spec["refuge_zones"] = _refuge_zones(spec, index)
 	spec["enemy_spawns"] = _enemy_spawns(spec, index)
+	if index == 0:
+		# Resolve legacy items and squads against their original maze before carving the court.
+		for cell: Vector2i in [Vector2i(6, 7), BELLCOURT_DAIS, BELLCOURT_POSTERN]:
+			var row: String = spec["grid"][cell.y]
+			spec["grid"][cell.y] = row.left(cell.x) + "." + row.substr(cell.x + 1)
 	spec["hidden_spawn"] = spec["enemy_spawns"][-1]["position"] if not spec["enemy_spawns"].is_empty() else spec["boss_spawn"]
 	return spec
 
@@ -167,6 +177,10 @@ func _compute_blocked_cells() -> Dictionary:
 		blocked[Maze.cell_key(Maze.point(markers["gate"]))] = true
 	if state == null or not state.has_flag(current_floor, "shortcut_open"):
 		blocked[Maze.cell_key(Maze.point(markers["shortcut"]))] = true
+	if current_floor == 0:
+		blocked[Maze.cell_key(BELLCOURT_DAIS)] = true
+		if state == null or not state.has_flag(0, "bellcourt_open"):
+			blocked[Maze.cell_key(BELLCOURT_POSTERN)] = true
 	if current_floor == 1:
 		blocked[Maze.cell_key(Maze.point(markers["key"]))] = true
 	if current_floor == 2 and (state == null or not state.has_flag(current_floor, "bridge_lowered")):
@@ -190,6 +204,9 @@ func _rebuild_navigation_cache(force: bool = false) -> void:
 
 func _blocked_cells() -> Dictionary:
 	return _blocked_cache
+
+func get_navigation_revision() -> int:
+	return _navigation_revision
 
 func get_navigation_data() -> Dictionary:
 	return {"grid": grid.duplicate(), "blocked": _navigation_blocked.duplicate(), "size": grid.size(), "revision": _navigation_revision, "floor": current_floor}
@@ -278,6 +295,9 @@ func _feature_definitions(spec: Dictionary, index: int) -> Array[Dictionary]:
 		var route: Array[Vector2i] = Maze.path(source_grid, entry, key_cell, blocked)
 		var chest_cell: Vector2i = route[mini(5, route.size() - 1)] if not route.is_empty() else entry
 		result.append(_definition(index, "weapon_chest", "chest", chest_cell, "Sword and buckler", Color(0.7, 0.45, 0.18), {"flag": "weapon_chest", "items": ["sword", "buckler"]}))
+		var bell_position := cell_to_world_for_floor(BELLCOURT_DAIS, 0) + Vector3(BELLCOURT_STONE_SPACING, 2.95, 0)
+		result.append(_definition(index, "warden_bell", "warden_bell", BELLCOURT_DAIS, "Warden's Bellcourt", Color(0.84, 0.61, 0.24), {"position": bell_position, "size": Vector3(0.85, 0.8, 0.85), "flag": "bellcourt_open"}))
+		result.append(_definition(index, "bellcourt_postern", "shortcut", BELLCOURT_POSTERN, "Bellcourt postern", Color(0.43, 0.54, 0.38), {"position": cell_to_world_for_floor(BELLCOURT_POSTERN, 0) + Vector3.UP * 2.7, "flag": "bellcourt_open", "hint": "Ring the brass bell above the three court stones"}))
 		result.append(_definition(index, "sun_roots", "secret_staff", secret_cell, "Sun-sealed roots", Color(0.5, 0.6, 0.22), {"flag": "sun_secret"}))
 	elif index == 1:
 		var accessible: Array[Vector2i] = Maze.neighbors(source_grid, key_cell, blocked)
@@ -449,6 +469,7 @@ func _build_geometry() -> void:
 	var floor_runs: int = _collider_runs(Maze.merged_runs(grid, false, omitted), 0.12, -0.06, "MergedFloorPhysics")
 	_stats = {"wall_instances": wall_transforms.size(), "floor_instances": floor_transforms.size() + sand_transforms.size(), "wall_collision_runs": wall_runs, "floor_collision_runs": floor_runs, "wall_batches": 1}
 	if current_floor == 0:
+		_build_bellcourt()
 		_build_earth_skyline()
 		_box_visual("ShoreSea", Vector3(-195, -0.2, -195), Vector3(186, 0.1, 186), _material("sea", Color(0.13, 0.37, 0.5)))
 		var entry: Vector3 = active_spec["entry_spawn"]
@@ -465,6 +486,36 @@ func _build_geometry() -> void:
 		for key in _hazard_cells:
 			var parts: PackedStringArray = str(key).split(":")
 			_box_visual("HotLava", cell_to_world(Vector2i(int(parts[0]), int(parts[1]))) + Vector3(0, 0.03, 0), Vector3(2.9, 0.04, 2.9), _material("lava", Color(0.95, 0.28, 0.04)))
+
+func _build_bellcourt() -> void:
+	var origin := cell_to_world(BELLCOURT_DAIS)
+	var plinths := StaticBody3D.new()
+	plinths.name = "BellcourtPlinths"
+	current_floor_node.add_child(plinths)
+	var stones: Array[Transform3D] = []
+	var landing_edges: Array[Transform3D] = []
+	for i: int in range(3):
+		var height := BELLCOURT_STEP_HEIGHT * (i + 1)
+		var shape := BoxShape3D.new()
+		shape.size = Vector3(2.0, height, 2.8)
+		var collider := CollisionShape3D.new()
+		collider.shape = shape
+		collider.position = origin + Vector3((i - 1) * BELLCOURT_STONE_SPACING, height * 0.5, 0)
+		plinths.add_child(collider)
+		stones.append(Transform3D(Basis.IDENTITY.scaled(shape.size), collider.position))
+		var edge := Vector3(2.03, 0.08, 2.83)
+		landing_edges.append(Transform3D(Basis.IDENTITY.scaled(edge), collider.position + Vector3.UP * (0.5 * height - 0.035)))
+	_multimesh("BellcourtLandingEdges", landing_edges, _material("worn_limestone", Color(0.83, 0.76, 0.54)))
+	_multimesh("BellcourtStones", stones, _material("court_stone", Color(0.74, 0.83, 0.66), "wall.jpg"))
+	var bell_base := origin + Vector3.RIGHT * BELLCOURT_STONE_SPACING
+	var timbers: Array[Transform3D] = []
+	for z: float in [-0.9, 0.9]:
+		timbers.append(Transform3D(Basis.IDENTITY.scaled(Vector3(0.24, 2.65, 0.24)), bell_base + Vector3(0, 3.125, z)))
+	timbers.append(Transform3D(Basis.IDENTITY.scaled(Vector3(0.38, 0.32, 2.25)), bell_base + Vector3.UP * 4.36))
+	timbers.append(Transform3D(Basis.IDENTITY.scaled(Vector3(0.1, 0.95, 0.1)), bell_base + Vector3.UP * 3.77))
+	_multimesh("BellcourtYoke", timbers, _material("court_timber", Color(0.36, 0.25, 0.15)))
+	var cloth := _material("court_banner", Color(0.65, 0.14, 0.09))
+	_box_visual("WardenStandard", bell_base + Vector3(0, 3.58, 1.09), Vector3(0.77, 1.48, 0.055), cloth)
 
 func _build_earth_skyline() -> void:
 	var transforms: Array[Transform3D] = []

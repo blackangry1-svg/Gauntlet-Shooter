@@ -7,6 +7,12 @@ signal message(text: String)
 
 const ProjectileScript = preload("res:/" + "/scripts/adventure_projectile.gd")
 const WEAPONS: Array[String] = ["driftwood", "sword", "bow", "staff", "spear"]
+const JUMP_SPEED: float = 6.0
+const GRAVITY: float = 18.0
+const JUMP_GRACE: float = 0.09
+const JUMP_BUFFER: float = 0.12
+var _ground_grace: float = 0.0
+var _jump_buffer: float = 0.0
 var state: Node
 var hp: float = 120.0
 var max_hp: float = 120.0
@@ -82,7 +88,7 @@ func _setup_inputs() -> void:
 	var bindings: Dictionary = {
 		"adventure_forward": [KEY_W, KEY_UP], "adventure_back": [KEY_S, KEY_DOWN],
 		"adventure_left": [KEY_A, KEY_LEFT], "adventure_right": [KEY_D, KEY_RIGHT],
-		"adventure_dodge": [KEY_SPACE], "adventure_guard": [KEY_Q],
+		"adventure_jump": [KEY_C, KEY_J], "adventure_dodge": [KEY_SPACE], "adventure_guard": [KEY_Q],
 		"adventure_interact": [KEY_E], "adventure_heal": [KEY_F],
 		"adventure_sprint": [KEY_SHIFT], "adventure_previous": [KEY_BRACKETLEFT],
 		"adventure_next": [KEY_BRACKETRIGHT]
@@ -101,6 +107,7 @@ func _setup_inputs() -> void:
 	_bind_button("adventure_heavy", JOY_BUTTON_Y)
 	_bind_button("adventure_guard", JOY_BUTTON_LEFT_SHOULDER)
 	_bind_button("adventure_dodge", JOY_BUTTON_B)
+	_bind_button("adventure_jump", JOY_BUTTON_RIGHT_STICK)
 	_bind_button("adventure_interact", JOY_BUTTON_A)
 	_bind_button("adventure_heal", JOY_BUTTON_X)
 	_bind_button("adventure_previous", JOY_BUTTON_DPAD_LEFT)
@@ -184,10 +191,7 @@ func _physics_process(delta: float) -> void:
 		speed = 9.5
 	velocity.x = direction.x * speed * movement.length() if not is_dodging else direction.x * speed
 	velocity.z = direction.z * speed * movement.length() if not is_dodging else direction.z * speed
-	if is_diving:
-		velocity.y = 0.0
-	else:
-		velocity.y -= 18.0 * delta
+	_update_vertical_motion(delta, Input.is_action_just_pressed("adventure_jump"))
 	move_and_slide()
 	if is_diving:
 		global_position.y = _dive_y
@@ -306,6 +310,27 @@ func _fire_projectile(attack: Dictionary) -> void:
 	get_tree().current_scene.add_child(projectile)
 	projectile.global_position = camera.global_position
 
+func _update_vertical_motion(delta: float, jump_pressed: bool) -> void:
+	if is_diving:
+		velocity.y = 0.0
+		_jump_buffer = 0.0
+		_ground_grace = 0.0
+		return
+	_ground_grace = JUMP_GRACE if is_on_floor() else maxf(_ground_grace - delta, 0.0)
+	var can_jump: bool = not (is_attacking or is_dodging or is_guard_broken or is_blocking)
+	if not can_jump:
+		_jump_buffer = 0.0
+	elif jump_pressed:
+		_jump_buffer = JUMP_BUFFER
+	else:
+		_jump_buffer = maxf(_jump_buffer - delta, 0.0)
+	if _jump_buffer > 0.0 and _ground_grace > 0.0:
+		velocity.y = JUMP_SPEED
+		_ground_grace = 0.0
+		_jump_buffer = 0.0
+	else:
+		velocity.y -= GRAVITY * delta
+
 func dodge_stamina_cost() -> float:
 	if state == null or not state.has_item("gale_mantle"):
 		return 20.0
@@ -386,10 +411,14 @@ func use_healing() -> bool:
 
 func set_diving(active: bool) -> void:
 	is_diving = active
+	_ground_grace = 0.0
+	_jump_buffer = 0.0
 	_capture_dive_depth = active
 	velocity.y = 0.0
 
 func cancel_combat() -> void:
+	_ground_grace = 0.0
+	_jump_buffer = 0.0
 	is_blocking = false
 	is_guard_broken = false
 	is_dodging = false

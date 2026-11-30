@@ -92,6 +92,9 @@ class CountingState extends StateScript:
 		return super.save_game()
 
 class EarthTrialWorld extends Node3D:
+	var snapshot_reads: int = 0
+	func get_navigation_revision() -> int:
+		return 1 if extra_block.x >= 0 else 0
 	var extra_block: Vector2i = Vector2i(-1, -1)
 	var grid: Array[String] = ["###########", "#....#....#", "#....#....#", "#....#....#", "#....#....#", "#....#....#", "#....#....#", "#....#....#", "#....#....#", "#.........#", "###########"]
 	func world_to_cell(point: Vector3) -> Vector2i:
@@ -105,6 +108,7 @@ class EarthTrialWorld extends Node3D:
 	func is_walkable(cell: Vector2i) -> bool:
 		return cell.x >= 0 and cell.y >= 0 and cell.x < 11 and cell.y < 11 and grid[cell.y].unicode_at(cell.x) != 35 and cell != extra_block
 	func get_navigation_data() -> Dictionary:
+		snapshot_reads += 1
 		var blocked: Dictionary = {}
 		if extra_block.x >= 0:
 			blocked[extra_block] = true
@@ -385,6 +389,7 @@ func _run_earth_trial() -> void:
 					var delta: Vector3 = actor.global_position - other.global_position
 					delta.y = 0.0
 					minimum_gap = minf(minimum_gap, delta.length())
+	check("unchanged player cell and topology read one full snapshot across 180 frames", trial_world.snapshot_reads == 1)
 	check("group actors move without crossing blocked cells", walkable_movement)
 	check("group actors retain non overlapping capsule movement", minimum_gap >= 0.73)
 	check("separation pairs stay bounded at native cap", director.performance_counts()["separation_pairs"] <= 66)
@@ -430,6 +435,10 @@ func _run_earth_trial() -> void:
 	director._build_flow(Vector2i(2,2))
 	check("closed gate approach resolves adjacent reachable flow goal", director._flow_goal_cell == Vector2i(1,2) and director._flow.has(Vector2i(1,2)))
 	check("gate approach fallback never routes through closed cell", not director._flow.has(Vector2i(2,2)))
+	var reads_at_gate: int = trial_world.snapshot_reads
+	player.position = Vector3(22, 0.15, 18)
+	director._physics_process(0.1)
+	check("switching sides inside the same closed gate cell updates the visible approach", director._target_cell == Vector2i(2,2) and director._flow_goal_cell == Vector2i(3,2) and trial_world.snapshot_reads == reads_at_gate + 1)
 	trial_world.extra_block = Vector2i(-1,-1)
 	player.position = Vector3(9, 0.15, 27)
 	adventure.hero_level = 7
@@ -449,6 +458,11 @@ func _run_earth_trial() -> void:
 	cautious._hit = false
 	cautious.begin_attack({"pattern": "melee", "damage": 20.0, "range": 30.0, "tell": 0.6, "duration": 0.2})
 	check("hostile shot can exist before refuge entry", director.fire_projectile(cautious, Vector3.FORWARD, 20.0, 15.0, Color.ORANGE))
+	var refuge_resets: Array[int] = [0]
+	director.boss_status.connect(func(label: String, _hp: float, _maximum: float) -> void:
+		if label.is_empty():
+			refuge_resets[0] += 1
+	)
 	player.position = Vector3(9, 0.15, 9)
 	var refuge_hp: float = player.hp
 	cautious._try_hit_player(false)
@@ -458,6 +472,7 @@ func _run_earth_trial() -> void:
 	check("refuge prevents melee and in flight shot damage", player.hp == refuge_hp)
 	check("refuge clears hostile projectiles and tells", director.projectile_count() == 0 and director.active_enemy_count() == 0 and not cautious._cue.visible)
 	check("refuge clears persistent hunting", not hunter.pursuing and not hunter.alerted and not director.boss.pursuing)
+	check("resting cancels the encounter once across repeated AI ticks", refuge_resets[0] == 1)
 	check("refuge rejects new hostile projectile", not director.fire_projectile(cautious, Vector3.FORWARD, 20.0, 15.0, Color.ORANGE))
 	director.stress_awake = true
 	director.set_quality_budget(8)
@@ -470,6 +485,10 @@ func _run_earth_trial() -> void:
 	check("hearing cannot cross intervening wall", not director._within_hearing(Vector2i(4,3), Vector2i(6,3)))
 	check("hearing never reaches beyond two cells", not director._within_hearing(Vector2i(1,3), Vector2i(4,3)))
 	player.position = Vector3(9, 0.15, 27)
+	adventure.hero_level = 1
+	hunter.position = Vector3(18, 0.15, 27)
+	director._physics_process(0.1)
+	check("leaving refuge lets a nearby stronger hunter reacquire on the next tick", hunter.awake and hunter.alerted and hunter.pursuing)
 	var reward_actor = EnemyScript.new()
 	reward_actor.configure(director, {"hp": 1.0, "souls": 12, "xp": 24, "combat_level": 1}, 0)
 	reward_actor.position = Vector3(18, 0.15, 63)

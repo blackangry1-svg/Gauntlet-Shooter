@@ -38,6 +38,14 @@ func configure(owner_world: Node, definition: Dictionary) -> void:
 	var mesh: BoxMesh = BoxMesh.new()
 	mesh.size = size
 	visual.mesh = mesh
+	if kind == "warden_bell":
+		var bell := CylinderMesh.new()
+		bell.top_radius = 0.21
+		bell.bottom_radius = 0.49
+		bell.height = 0.85
+		bell.radial_segments = 12
+		bell.rings = 0
+		visual.mesh = bell
 	if kind == "return_bubble":
 		var bubble: SphereMesh = SphereMesh.new()
 		bubble.radius = 0.13
@@ -111,7 +119,8 @@ func prompt() -> String:
 		"checkpoint": return "Rest: heal, refill arrows and charges, save checkpoint"
 		"lift_up", "lift_down", "exit": return str(data.get("label", "Use tower lift"))
 		"gate": return "Open key gate" if state.has_flag(world.current_floor, "key_collected") else "Find this floor's key"
-		"shortcut": return "Return passage: find its far-side lever"
+		"shortcut": return str(data.get("hint", "Return passage: find its far-side lever"))
+		"warden_bell": return "The postern stands open" if _done() else "Climb the court stones and ring the bell"
 		"lever": return "Pull lever: open permanent return shortcut"
 		"bridge_lever": return "Shoot the raised chain ring with the bow"
 		"bridge": return "Raised lava bridge: shoot its chain ring"
@@ -136,13 +145,23 @@ func interact(player: Node) -> void:
 	if _done() and kind in ["key", "water_key", "chest", "loot", "secret_staff", "secret_spear"]:
 		return
 	match kind:
+		"warden_bell":
+			if _done():
+				world.notify("The Bellcourt postern stands open.")
+				return
+			var offset: Vector3 = player.global_position - global_position
+			if offset.y < -1.24 or Vector2(offset.x, offset.z).length() > 1.7 or not player.is_on_floor():
+				world.notify("Climb the three stones to reach the bell rope.")
+				return
+			state.souls = mini(1000000000, state.souls + 25)
+			state.set_flag(world.current_floor, str(data["flag"]))
+			state.play_cue("bell")
+			world.notify("The Warden's bell rings. The northern postern opens. +25 Embers.")
 		"checkpoint":
-			state.set_checkpoint(world.current_floor, data["cell"])
-			state.restock_at_checkpoint()
+			var saved: bool = state.rest_at_refuge(world.current_floor, data["cell"])
 			if player.has_method("heal_to_full"):
 				player.heal_to_full()
-			state.save_game()
-			world.notify("Rested. Supplies replenished; checkpoint saved.")
+			world.notify("Rested. Checkpoint saved." if saved else "Rested. Save failed. Keep this journey open and retry.")
 			world.refuge_requested.emit()
 		"key", "water_key":
 			if kind == "water_key" and (not state.has_item("tide_charm") or player.global_position.y > -1.0):

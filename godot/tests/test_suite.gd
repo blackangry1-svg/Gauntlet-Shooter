@@ -51,6 +51,12 @@ func _run_all_tests() -> void:
 	_test_14_skeleton_archer_los_and_wall_blocking()
 	_test_15_glowing_projectiles_and_wall_raycast_sweep()
 	_test_16_sprint_stamina_drain_and_speed_fallback()
+	var synth: Node = root.get_node("Global").audio_synth
+	var initial_voices: int = synth.get_child_count()
+	var deadline: int = Time.get_ticks_msec() + 3500
+	while synth.get_child_count() > 0 and Time.get_ticks_msec() < deadline:
+		await physics_frame
+	_assert_test("Legacy one-shot audio releases all transient players", synth.get_child_count() == 0, "%d pending voices at teardown" % initial_voices)
 	
 	print("============================================================")
 	print("TEST RESULTS: " + str(passed_tests) + "/" + str(total_tests) + " PASSED | " + str(failed_tests) + " FAILED")
@@ -479,4 +485,3 @@ func _test_16_sprint_stamina_drain_and_speed_fallback() -> void:
 	_assert_test("Movement Speed Falls Back to Walk Speed", active_speed == base_walk_speed, "Speed reverted to base walk speed: " + str(base_walk_speed) + " m/s")
 	
 	player.free()
-

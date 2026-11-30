@@ -37,7 +37,8 @@ var hero_attributes: Dictionary = {"strength": 5, "dexterity": 5, "focus": 5}
 var _legacy_attunement: Dictionary = {}
 var save_path: String = "user:/" + "/adventure_v1.json"
 const MAX_RECOVERY_SLOTS: int = 4
-var lake_trial_floor: int = 0
+const TRIAL_PROFILES: Array[String] = ["", "water_lake_trial", "fire_lake_trial", "wind_chasm_trial"]
+var trial_floor: int = 0
 var startup_notice: String = ""
 var last_checkpoint_saved := true
 var _save_read_only: bool = false
@@ -55,14 +56,14 @@ func _ready() -> void:
 		if argument.begins_with("--adventure-save="):
 			save_path = argument.trim_prefix("--adventure-save=")
 	var arguments := OS.get_cmdline_user_args()
-	if "--fire-lake-trial" in arguments:
-		lake_trial_floor = 2
-	elif "--water-lake-trial" in arguments:
-		lake_trial_floor = 1
-	if lake_trial_floor > 0:
-		var trial_name := "fire_lake_trial_v1.json" if lake_trial_floor == 2 else "water_lake_trial_v1.json"
-		if not (save_path.contains(".codex-local") and save_path.get_file() == trial_name):
-			save_path = "user:/" + "/" + trial_name
+	for index: int in range(TRIAL_PROFILES.size() - 1, 0, -1):
+		var profile_id := TRIAL_PROFILES[index]
+		if "--" + profile_id.replace("_", "-") in arguments:
+			trial_floor = index
+			var trial_name := profile_id + "_v1.json"
+			if not (save_path.contains(".codex-local") and save_path.get_file() == trial_name):
+				save_path = "user:/" + "/" + trial_name
+			break
 	_open_journey()
 
 func _open_journey() -> void:
@@ -84,15 +85,15 @@ func _open_journey() -> void:
 		if diagnostic.has("newer_schema"):
 			reason = "Your save belongs to a newer game version."
 		elif not FileAccess.file_exists(save_path) and not FileAccess.file_exists(save_path + ".bak"):
-			if lake_trial_floor > 0:
-				_begin_lake_trial(lake_trial_floor)
+			if trial_floor > 0:
+				_begin_elemental_trial(trial_floor)
 			else:
 				new_game()
 			return
 	_save_read_only = true
 	startup_notice = "All recovery slots contain unreadable saves. Your original files are preserved. Restore a valid save and relaunch."
 
-func _begin_lake_trial(floor_index: int) -> void:
+func _begin_elemental_trial(floor_index: int) -> void:
 	var resume_autosave: bool = auto_save_enabled
 	auto_save_enabled = false
 	new_game()
@@ -101,10 +102,14 @@ func _begin_lake_trial(floor_index: int) -> void:
 	defeat_boss(0)
 	level_up("strength")
 	equip_weapon("sword")
-	if floor_index == 2:
+	if floor_index >= 2:
 		defeat_boss(1)
 		level_up("dexterity")
 		equip_weapon("bow")
+	if floor_index == 3:
+		defeat_boss(2)
+		level_up("strength")
+		equip_weapon("spear")
 	change_floor(floor_index)
 	set_checkpoint(floor_index, Vector2i(1, 1))
 	auto_save_enabled = resume_autosave

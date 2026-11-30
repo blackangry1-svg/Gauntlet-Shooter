@@ -22,6 +22,15 @@ var camera: Camera3D
 var flasks: int = 3
 var is_blocking: bool = false
 var is_diving: bool = false
+var is_riding_gust := false
+var _gust_start := Vector3.ZERO
+var _gust_landing := Vector3.ZERO
+var _gust_elapsed := 0.0
+var _gust_duration := 0.0
+var _gust_height := 0.0
+var _gust_right := Vector3.RIGHT
+var _gust_trim := 0.0
+var _gust_opens_wind := false
 var is_dodging: bool = false
 var is_guard_broken: bool = false
 var is_attacking: bool = false
@@ -151,6 +160,9 @@ func _physics_process(delta: float) -> void:
 	if look.length() > 0.18:
 		rotate_y(-look.x * controller_sensitivity * delta)
 		camera.rotation.x = clampf(camera.rotation.x - look.y * controller_sensitivity * delta, -1.35, 1.35)
+	if is_riding_gust:
+		_advance_gust(delta)
+		return
 	if state != null and _attack_time <= 0.0:
 		if Input.is_action_just_pressed("adventure_previous"):
 			state.cycle_weapon(-1)
@@ -165,6 +177,8 @@ func _physics_process(delta: float) -> void:
 		attempt_attack(true)
 	if Input.is_action_just_pressed("adventure_interact"):
 		interact()
+		if is_riding_gust:
+			return
 	if Input.is_action_just_pressed("adventure_heal"):
 		use_healing()
 	var movement: Vector2 = Input.get_vector("adventure_left", "adventure_right", "adventure_forward", "adventure_back")
@@ -229,7 +243,7 @@ func _advance_combat(delta: float) -> void:
 	is_attacking = _attack_time > 0.0
 
 func attempt_attack(heavy: bool = false) -> bool:
-	if state == null or _dead or is_guard_broken or is_dodging or is_blocking or _attack_time > 0.0:
+	if state == null or _dead or is_riding_gust or is_guard_broken or is_dodging or is_blocking or _attack_time > 0.0:
 		return false
 	var weapon: String = state.equipped_weapon
 	if not state.can_equip(weapon):
@@ -333,7 +347,7 @@ func dodge_stamina_cost() -> float:
 
 func attempt_dodge() -> bool:
 	var cost: float = dodge_stamina_cost()
-	if _dead or is_diving or is_dodging or is_guard_broken or is_attacking or stamina < cost:
+	if _dead or is_diving or is_riding_gust or is_dodging or is_guard_broken or is_attacking or stamina < cost:
 		return false
 	stamina -= cost
 	_regen_delay = 0.9
@@ -371,6 +385,7 @@ func take_damage(amount: float, source_position: Vector3 = Vector3.ZERO) -> void
 	stats_changed.emit()
 	if hp <= 0.0:
 		_dead = true
+		cancel_gust_ride()
 		_pending_attack = {}
 		died.emit()
 
@@ -404,7 +419,72 @@ func use_healing() -> bool:
 	stats_changed.emit()
 	return true
 
+func start_gust_ride(landing: Vector3, opens_wind: bool = false) -> bool:
+	if _dead or is_riding_gust or is_diving or is_attacking or is_dodging or is_guard_broken or not is_on_floor():
+		return false
+	if state == null or state.current_floor != 3 or not state.has_item("gale_mantle") or not state.has_flag(3, "gate_open"):
+		return false
+	_gust_start = global_position
+	_gust_landing = landing
+	var horizontal := Vector3(landing.x - _gust_start.x, 0.0, landing.z - _gust_start.z)
+	var span := horizontal.length()
+	_gust_right = horizontal.normalized().cross(Vector3.UP)
+	_gust_trim = 0.0
+	_gust_duration = clampf(span / 15.0, 1.0, 4.0)
+	_gust_height = clampf(span * 0.20, 3.0, 8.0)
+	_gust_elapsed = 0.0
+	_gust_opens_wind = opens_wind
+	is_riding_gust = true
+	_weapon_pivot.position.y = -0.85
+	_shield_visual.position.y = -0.84
+	is_blocking = false
+	_ground_grace = 0.0
+	_jump_buffer = 0.0
+	velocity = Vector3.ZERO
+	state.play_cue("swing")
+	return true
+
+func _advance_gust(delta: float) -> void:
+	if state.current_floor != 3:
+		cancel_gust_ride()
+		return
+	_gust_elapsed = minf(_gust_elapsed + delta, _gust_duration)
+	var progress := _gust_elapsed / _gust_duration
+	var next := _gust_start.lerp(_gust_landing, progress)
+	next.y += 4.0 * _gust_height * progress * (1.0 - progress)
+	var steer := Input.get_axis("adventure_left", "adventure_right")
+	var stick := Input.get_joy_axis(0, JOY_AXIS_LEFT_X)
+	if absf(stick) > 0.18 and absf(stick) > absf(steer):
+		steer = stick
+	_gust_trim = move_toward(_gust_trim, steer * 1.7, 4.2 * delta)
+	var envelope := sin(PI * progress)
+	next += _gust_right * (_gust_trim * envelope * envelope)
+	velocity = (next - global_position) / delta
+	move_and_slide()
+	# A solid obstruction breaks the current. Floor snap may settle the last centimetres.
+	if global_position.distance_squared_to(next) > 0.025:
+		cancel_gust_ride()
+		message.emit("The gust breaks against an obstacle.")
+		return
+	if _gust_elapsed >= _gust_duration:
+		var ground := KinematicCollision3D.new()
+		var supported := test_move(global_transform, Vector3.DOWN * 0.28, ground)
+		var reached_west := _gust_opens_wind and supported and ground.get_normal().y > 0.7
+		cancel_gust_ride()
+		if reached_west and not state.has_flag(3, "wind_open"):
+			state.set_flag(3, "wind_open")
+			message.emit("West landing. Turn the winch to lower the return bridge.")
+
+func cancel_gust_ride() -> void:
+	if is_riding_gust:
+		is_riding_gust = false
+		_weapon_pivot.position.y = -0.32
+		_shield_visual.position.y = -0.36
+		_gust_opens_wind = false
+		velocity = Vector3.ZERO
+
 func set_diving(active: bool) -> void:
+	cancel_gust_ride()
 	is_diving = active
 	_ground_grace = 0.0
 	_jump_buffer = 0.0
@@ -422,6 +502,7 @@ func set_swim_limits(bottom: float, top: float) -> void:
 	_swim_top = top
 
 func cancel_combat() -> void:
+	cancel_gust_ride()
 	_ground_grace = 0.0
 	_jump_buffer = 0.0
 	is_blocking = false
@@ -454,6 +535,8 @@ func _interaction_hit() -> Dictionary:
 	return get_world_3d().direct_space_state.intersect_ray(ray)
 
 func get_interaction_prompt() -> String:
+	if is_riding_gust:
+		return ""
 	var hit: Dictionary = _interaction_hit()
 	var feature: Node = hit.get("collider") as Node
 	if feature != null and feature.has_method("prompt") and feature.has_method("interact"):
@@ -461,7 +544,7 @@ func get_interaction_prompt() -> String:
 	return ""
 
 func interact() -> void:
-	if _dead:
+	if _dead or is_riding_gust:
 		return
 	var hit: Dictionary = _interaction_hit()
 	var feature: Node = hit.get("collider") as Node
@@ -504,7 +587,7 @@ func _update_viewmodel() -> void:
 	shaft.bottom_radius = 0.065 if weapon == "driftwood" else 0.030
 	shaft.height = 0.68 if weapon == "driftwood" else 0.85
 	shaft.radial_segments = 6
-	_part(_weapon_pivot, shaft, Vector3(0.0, 0.15, 0.0), wood, Vector3(0.35, 0.0, -0.2))
+	var shaft_visual := _part(_weapon_pivot, shaft, Vector3(0.0, 0.15, 0.0), wood, Vector3(0.35, 0.0, -0.2))
 	if weapon == "sword":
 		var blade: BoxMesh = BoxMesh.new()
 		blade.size = Vector3(0.13, 0.67, 0.035)
@@ -513,9 +596,17 @@ func _update_viewmodel() -> void:
 		guard.size = Vector3(0.34, 0.045, 0.06)
 		_part(_weapon_pivot, guard, Vector3(0.0, 0.19, -0.02), Color(0.58, 0.45, 0.17))
 	elif weapon == "spear":
-		var tip: PrismMesh = PrismMesh.new()
-		tip.size = Vector3(0.16, 0.32, 0.08)
-		_part(_weapon_pivot, tip, Vector3(0.0, 0.72, -0.24), steel, Vector3(0.35, 0.0, -0.2))
+		var socket := CylinderMesh.new()
+		socket.top_radius = 0.045
+		socket.bottom_radius = 0.035
+		socket.height = 0.095
+		socket.radial_segments = 8
+		socket.rings = 0
+		var shaft_end := Vector3.UP * shaft.height * 0.5
+		_part(shaft_visual, socket, shaft_end, Color(0.61, 0.48, 0.27))
+		var tip := PrismMesh.new()
+		tip.size = Vector3(0.145, 0.22, 0.06)
+		_part(shaft_visual, tip, shaft_end + Vector3.UP * (tip.size.y * 0.5 - 0.045), steel)
 	elif weapon == "staff":
 		var crystal: SphereMesh = SphereMesh.new()
 		crystal.radius = 0.11

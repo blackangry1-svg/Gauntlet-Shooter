@@ -257,11 +257,10 @@ func _run() -> void:
 	player.remove_from_group("adventure_player")
 	world.load_floor(3)
 	await process_frame
-	world.get_feature("wind_barrier").interact(player)
-	expect(not state.has_flag(3, "wind_open"), "wind gate rejects missing mantle")
+	var wind_chart: Dictionary = world.get_map_data()
+	expect(wind_chart.get("wind_platform_cells", []).size() == 3 and wind_chart.get("wind_bridge_cells", []).is_empty(), "Wind chart shows three islands and a raised shortcut")
 	state.acquire_item("gale_mantle")
-	world.get_feature("wind_barrier").interact(player)
-	expect(state.has_flag(3, "wind_open"), "mantle opens persistent wind gate")
+	expect(not state.has_flag(3, "wind_open") and not world.is_walkable(Vector2i(23, 7)), "owning the mantle leaves the chasm and return span closed")
 	state.items.erase("aether_sight")
 	world.load_floor(4)
 	await process_frame

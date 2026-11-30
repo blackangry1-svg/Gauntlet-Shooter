@@ -337,10 +337,26 @@ func _run() -> void:
 	_check("Fire victory grants spear and gale mantle", state.has_item("spear") and state.has_item("gale_mantle"))
 
 	await _load(3)
-	_feature("wind_barrier").interact(actor)
-	var wind_flag: String = str(_feature("wind_barrier").data["flag"])
-	_check("gale mantle opens actual wind obstacle", state.has_flag(3, wind_flag) and _feature("wind_barrier").collision_layer == 0)
 	await _open_key_gate()
+	_check("Wind key gate gives access to the mantle route", _feature("wind_barrier").data["kind"] == "gust_vane" and not state.has_flag(3, "wind_open") and not world.is_walkable(Vector2i(23, 7)))
+	actor.set_physics_process(true)
+	actor.global_position = world.cell_to_world(Vector2i(27, 7)) + Vector3.UP * 0.08
+	actor.velocity = Vector3.ZERO
+	for tick in range(8):
+		await physics_frame
+	for gust: String in ["wind_barrier", "gust_vane_2", "gust_vane_3", "gust_vane_4"]:
+		actor.camera.look_at(_feature(gust).global_position, Vector3.UP)
+		actor.interact()
+		for tick in range(200):
+			await physics_frame
+			if not actor.is_riding_gust:
+				break
+		for tick in range(18):
+			await physics_frame
+			if actor.is_on_floor():
+				break
+	actor.set_physics_process(false)
+	_check("earning Aether Sight requires reaching the far bank of the Wind labyrinth", state.has_flag(3, "wind_open") and world.world_to_cell(actor.global_position) == Vector2i(19, 7))
 	await _defeat_guardian(3)
 	_check("Air victory reveals sight while final floor stays sealed", state.has_item("aether_sight") and not state.can_travel_to(4))
 

@@ -10,6 +10,8 @@ var player
 var director
 var hud
 var environment: Environment
+var earth_sky: Sky
+var wind_sky: Sky
 var pending_floor: int = -1
 var state: Node
 
@@ -66,6 +68,7 @@ func _setup_environment() -> void:
 	var sky := Sky.new()
 	sky.sky_material = sky_material
 	sky.process_mode = Sky.PROCESS_MODE_QUALITY
+	earth_sky = sky
 	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.62, 0.68, 0.75)
@@ -109,13 +112,26 @@ func _on_floor_built(index: int) -> void:
 			break
 	var spec: Dictionary = world.active_spec
 	var color: Color = spec.get("color", Color(0.25, 0.35, 0.3))
-	environment.background_mode = Environment.BG_SKY if index == 0 else Environment.BG_COLOR
+	if index == 3 and wind_sky == null:
+		var material := ShaderMaterial.new()
+		material.shader = load("res:/" + "/assets/wind_horizon.gdshader")
+		wind_sky = Sky.new()
+		wind_sky.radiance_size = Sky.RADIANCE_SIZE_32
+		wind_sky.process_mode = Sky.PROCESS_MODE_QUALITY
+		wind_sky.sky_material = material
+	environment.sky = wind_sky if index == 3 else earth_sky
+	var open_sky: bool = index in [0, 3]
+	environment.background_mode = Environment.BG_SKY if open_sky else Environment.BG_COLOR
 	environment.fog_density = 0.0035 if index == 0 else 0.016
 	if index == 1 or index == 2:
 		environment.fog_density = 0.006
-	environment.fog_sky_affect = 0.0 if index == 0 else 1.0
+	if index == 3:
+		environment.fog_density = 0.0045
+	environment.fog_sky_affect = 0.0 if open_sky else 1.0
 	environment.background_color = Color(0.09, 0.065, 0.075) if index == 2 else color.darkened(0.55)
 	environment.fog_light_color = Color(0.28, 0.20, 0.22) if index == 2 else color.lightened(0.2)
+	if index == 3:
+		environment.fog_light_color = Color(0.52, 0.56, 0.65)
 	director.load_floor(index, spec)
 	hud.show_message("Entered " + str(spec.get("name", "the labyrinth")) + ". Find the local key and a return route.")
 	hud.refresh_floor()

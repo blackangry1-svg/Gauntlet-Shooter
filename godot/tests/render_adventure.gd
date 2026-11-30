@@ -29,10 +29,11 @@ func _run() -> void:
 		push_error("Capture requires an isolated adventure save")
 		quit(1)
 		return
+	var capture_wind: bool = "--wind-chasm-capture" in OS.get_cmdline_user_args()
 	var capture_fire: bool = "--fire-lake-capture" in OS.get_cmdline_user_args()
 	var capture_lake: bool = "--water-lake-capture" in OS.get_cmdline_user_args()
-	if capture_fire or capture_lake:
-		state._begin_lake_trial(2 if capture_fire else 1)
+	if capture_wind or capture_fire or capture_lake:
+		state._begin_elemental_trial(3 if capture_wind else (2 if capture_fire else 1))
 	else:
 		state.new_game()
 	game = load("res:/" + "/scripts/adventure_main.gd").new()
@@ -47,8 +48,10 @@ func _run() -> void:
 		check(Engine.max_fps == 45 and is_equal_approx(root.scaling_3d_scale, 0.6), "low power applies45FPS and60percent rendering")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	check(game.player.state == state, "single hero shares adventure state")
-	if capture_fire or capture_lake:
-		if capture_fire:
+	if capture_wind or capture_fire or capture_lake:
+		if capture_wind:
+			await _capture_wind_chasm()
+		elif capture_fire:
 			await _capture_fire_lake()
 		else:
 			await _capture_water_lake()
@@ -177,7 +180,7 @@ func _run() -> void:
 
 func _write_report(trial_mode: bool) -> void:
 	var file := FileAccess.open(output_dir.path_join("render_performance.json"), FileAccess.WRITE)
-	file.store_string(JSON.stringify({"schema": 1, "render_driver": ProjectSettings.get_setting("rendering/renderer/rendering_method"), "render_scale": root.scaling_3d_scale, "frame_cap": Engine.max_fps, "low_power": low_power, "earth_width_trial": trial_mode, "fire_lake_capture": "--fire-lake-capture" in OS.get_cmdline_user_args(), "water_lake_capture": "--water-lake-capture" in OS.get_cmdline_user_args(), "gpu": RenderingServer.get_video_adapter_name(), "processor": OS.get_processor_name(), "sky_background_mode": game.environment.background_mode, "sky_material": str(game.environment.sky.sky_material.get_class()), "window": str(root.size), "failures": failures, "floors": reports, "note": "Scripted local rendering and bounded combat sample; physical user input not certified."}, "\t"))
+	file.store_string(JSON.stringify({"schema": 1, "render_driver": ProjectSettings.get_setting("rendering/renderer/rendering_method"), "render_scale": root.scaling_3d_scale, "frame_cap": Engine.max_fps, "low_power": low_power, "earth_width_trial": trial_mode, "wind_chasm_capture": "--wind-chasm-capture" in OS.get_cmdline_user_args(), "fire_lake_capture": "--fire-lake-capture" in OS.get_cmdline_user_args(), "water_lake_capture": "--water-lake-capture" in OS.get_cmdline_user_args(), "gpu": RenderingServer.get_video_adapter_name(), "processor": OS.get_processor_name(), "sky_background_mode": game.environment.background_mode, "sky_material": str(game.environment.sky.sky_material.get_class()), "window": str(root.size), "failures": failures, "floors": reports, "note": "Scripted local rendering and bounded combat sample; physical user input not certified."}, "\t"))
 	file.close()
 	print("RENDER_REPORT " + output_dir.path_join("render_performance.json"))
 	quit(0 if failures == 0 else 1)
@@ -260,6 +263,9 @@ func _capture_bellcourt() -> void:
 func _aim_from(feet: Vector3, target: Vector3) -> void:
 	game.player.global_position = feet
 	game.player.velocity = Vector3.ZERO
+	_aim_at(target)
+
+func _aim_at(target: Vector3) -> void:
 	var direction: Vector3 = (target - game.player.camera.global_position).normalized()
 	game.player.rotation.y = atan2(-direction.x, -direction.z)
 	game.player.camera.rotation.x = asin(clampf(direction.y, -1.0, 1.0))
@@ -351,3 +357,75 @@ func _capture_lowered_bridge(bank: Vector3, image_name: String) -> void:
 	game.hud.notice_time = 0
 	await create_timer(0.15).timeout
 	await _capture(image_name)
+
+func _capture_wind_chasm() -> void:
+	check(state.current_floor == 3 and state.has_item("gale_mantle"), "Wind trial starts with the Gale Mantle")
+	check(not state.has_flag(3, "shortcut_open"), "return bridge starts raised")
+	var key: Node3D = game.world.get_feature("floor_key")
+	var gate: Node3D = game.world.get_feature("key_gate")
+	game.player.global_position = key.global_position + Vector3.BACK
+	key.interact(game.player)
+	game.player.global_position = gate.global_position + Vector3.BACK
+	gate.interact(game.player)
+	check(state.has_flag(3, "gate_open"), "storm key unlocks the chasm approach")
+	var east: Vector3 = game.world.cell_to_world(Vector2i(27, 7)) + Vector3.UP * 0.08
+	var west: Vector3 = game.world.cell_to_world(Vector2i(19, 7)) + Vector3.UP * 0.08
+	_aim_from(east + Vector3(1, 0, 14), Vector3(72, 1, -76))
+	game.hud.notice_time = 0
+	await create_timer(0.15).timeout
+	await _capture("01_east_rim")
+	state.set_flag(3, "hidden_guardian_awake", true)
+	await _sample(3)
+	var measured: Dictionary = reports.back()
+	check(measured.max_regular_active <= 8 and measured.max_hostile_projectiles <= 12 and measured.max_projectiles <= 24, "chasm stress respects combat budgets")
+	game.hud.notice_time = 0
+	_aim_from(east, west)
+	var moments: Array[float] = []
+	var leg_index := 0
+	for vane_id: String in ["wind_barrier", "gust_vane_2", "gust_vane_3", "gust_vane_4"]:
+		var vane: Node3D = game.world.get_feature(vane_id)
+		if vane == null:
+			check(false, "missing gust vane " + vane_id)
+			return
+		for settle in range(8):
+			await physics_frame
+		_aim_at(vane.global_position)
+		game.player.interact()
+		check(game.player.is_riding_gust, "catch current from " + vane_id)
+		if not game.player.is_riding_gust:
+			return
+		var landing: Vector3 = vane.data["landing"]
+		_aim_at(landing + Vector3.UP)
+		var started := Time.get_ticks_msec()
+		var previous := Time.get_ticks_usec()
+		var photographed := false
+		while game.player.is_riding_gust and Time.get_ticks_msec() - started < 6000:
+			await process_frame
+			var now := Time.get_ticks_usec()
+			moments.append(float(now - previous) / 1000.0)
+			previous = now
+			if leg_index == 1 and not photographed and Time.get_ticks_msec() - started > 1000:
+				_aim_at(landing + Vector3(0, -0.5, 0))
+				await _capture("02_riding_the_current")
+				previous = Time.get_ticks_usec()
+				photographed = true
+		check(not game.player.is_riding_gust and game.player.global_position.distance_to(landing) < 1.0, "land on " + vane_id + " destination")
+		leg_index += 1
+	check(state.has_flag(3, "wind_open"), "fourth gust reaches the far bank")
+	if not moments.is_empty():
+		moments.sort()
+		measured["gust_frames"] = moments.size()
+		measured["gust_frame_ms_median"] = moments[moments.size() / 2]
+		measured["gust_frame_ms_p95"] = moments[int(moments.size() * 0.95)]
+	for settle in range(12):
+		await physics_frame
+	var winch: Node3D = game.world.get_feature("return_lever")
+	_aim_at(winch.global_position)
+	game.player.interact()
+	for settle in range(84):
+		await physics_frame
+	check(state.has_flag(3, "shortcut_open") and game.world.is_walkable(Vector2i(23, 7)), "far-bank winch seats the return bridge")
+	_aim_from(west + Vector3(-1, 0, 4), east)
+	game.hud.notice_time = 0
+	await create_timer(0.15).timeout
+	await _capture("03_return_bridge")

@@ -32,19 +32,21 @@ func _draw() -> void:
 		var wall: bool = grid[cell.y][cell.x] == "#"
 		var color := Color(0.13, 0.17, 0.21) if wall else Color(0.39, 0.46, 0.48)
 		draw_rect(Rect2(Vector2(cell) * step, Vector2.ONE * step), color)
-	for cell: Vector2i in map_data.get("water_cells", []):
-		if seen.has(cell):
-			draw_rect(Rect2(Vector2(cell) * step, Vector2.ONE * step), Color(0.12, 0.46, 0.62))
-	for cell: Vector2i in map_data.get("lava_cells", []):
-		if seen.has(cell):
-			draw_rect(Rect2(Vector2(cell) * step, Vector2.ONE * step), Color(0.80, 0.29, 0.095))
-	for cell: Vector2i in map_data.get("fire_bridge_cells", []):
-		if seen.has(cell):
-			draw_rect(Rect2(Vector2(cell) * step, Vector2.ONE * step), Color(0.78, 0.70, 0.53))
+	_draw_terrain("water_cells", step, Color(0.12, 0.46, 0.62))
+	_draw_terrain("lava_cells", step, Color(0.80, 0.29, 0.095))
+	_draw_terrain("chasm_cells", step, Color(0.16, 0.16, 0.30))
+	_draw_terrain("wind_platform_cells", step, Color(0.46, 0.75, 0.76))
+	_draw_terrain("fire_bridge_cells", step, Color(0.78, 0.70, 0.53))
+	_draw_terrain("wind_bridge_cells", step, Color(0.78, 0.70, 0.53))
 	for marker: Dictionary in map_data.get("markers", []):
 		var cell: Vector2i = marker["cell"]
 		if seen.has(cell) and not str(marker.get("name", "")).is_empty():
 			_draw_marker(marker, (Vector2(cell) + Vector2.ONE * 0.5) * step, maxf(2.0, step * 0.41))
+
+func _draw_terrain(terrain: String, step: float, color: Color) -> void:
+	for cell: Vector2i in map_data.get(terrain, []):
+		if seen.has(cell):
+			draw_rect(Rect2(Vector2(cell) * step, Vector2.ONE * step), color)
 
 func _draw_marker(marker: Dictionary, center: Vector2, radius: float) -> void:
 	var kind := str(marker["kind"])

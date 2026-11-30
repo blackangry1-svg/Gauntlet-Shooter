@@ -5,6 +5,8 @@ const LakeFittings = preload("res:/" + "/scripts/lake_fittings.gd")
 
 const FireBridge = preload("res:/" + "/scripts/fire_bridge.gd")
 const FireFittings = preload("res:/" + "/scripts/fire_fittings.gd")
+const WindFittings = preload("res:/" + "/scripts/wind_fittings.gd")
+const WindBridge = preload("res:/" + "/scripts/wind_bridge.gd")
 
 var fire_bridge: FireBridge
 var world: Node
@@ -34,7 +36,9 @@ func configure(owner_world: Node, definition: Dictionary) -> void:
 		size = Vector3(0.96, 1.5, 1.02)
 	elif kind == "bridge_lever":
 		size = Vector3(1.9, 1.9, 0.5)
-	elif kind == "fire_winch":
+	elif kind == "gust_vane":
+		size = Vector3(1.24, 1.72, 1.16)
+	elif kind in ["fire_winch", "wind_winch"]:
 		size = Vector3(1.26, 1.7, 1.36)
 	elif kind == "fire_quiver":
 		size = Vector3(1.02, 1.48, 0.54)
@@ -81,8 +85,16 @@ func configure(owner_world: Node, definition: Dictionary) -> void:
 		visual.mesh = FireFittings.model(kind)
 		visual.material_override = null
 		visual.visibility_range_end = 75.0
-	if kind == "bridge" and data.has("span"):
-		fire_bridge = FireBridge.new()
+	if kind == "gust_vane":
+		visual.mesh = WindFittings.vane(str(data["id"]).begins_with("gust_return_"))
+		visual.material_override = null
+		visual.visibility_range_end = 100.0
+	elif kind == "wind_winch":
+		visual.mesh = FireFittings.model("fire_winch")
+		visual.material_override = null
+		visual.visibility_range_end = 100.0
+	if kind in ["bridge", "wind_bridge"] and data.has("span"):
+		fire_bridge = WindBridge.new() if kind == "wind_bridge" else FireBridge.new()
 		add_child(fire_bridge)
 		fire_bridge.configure(world, float(data["width"]), float(data["span"]))
 	if kind == "return_bubble":
@@ -145,7 +157,7 @@ func refresh() -> void:
 	if kind == "bridge_lever":
 		visual.rotation.z = -0.62 if done else 0.0
 	visual.visible = visual.visible and kind != "dive_hatch"
-	label.visible = label.visible and kind not in ["dive_hatch", "dive_station", "return_bubble", "lake_winch", "water_key", "bridge_lever", "fire_winch", "fire_quiver"]
+	label.visible = label.visible and kind not in ["dive_hatch", "dive_station", "return_bubble", "lake_winch", "water_key", "bridge_lever", "fire_winch", "fire_quiver", "gust_vane", "wind_winch"]
 
 func prompt() -> String:
 	var kind: String = str(data["kind"])
@@ -176,6 +188,11 @@ func prompt() -> String:
 			if _done():
 				return "The west sluice stands open"
 			return "Turn the Tide Key to open the return sluice" if state.has_flag(world.current_floor, "key_collected") else "The sluice winch needs the submerged Tide Key"
+		"gust_vane":
+			if not state.has_item("gale_mantle"):
+				return "The Gale Mantle catches this current"
+			return "Ride the amber return gust" if str(data["id"]).begins_with("gust_return_") else "Ride the blue gust to the next landing"
+		"wind_winch": return "The return bridge is down" if _done() else "Lower the bridge back to the east bank"
 		"wind_gate": return "Use Gale Mantle to still the wind" if state.has_item("gale_mantle") else "The Gale Mantle is required"
 		"arcane_gate": return "Reveal the true passage" if state.has_item("aether_sight") else "Aether Sight is required"
 		"secret_staff": return "Burn the sealed roots with a staff shot" if state.has_item("aether_sight") else "Ancient root ward: Aether Sight reveals its seal"
@@ -275,6 +292,24 @@ func interact(player: Node) -> void:
 				world.travel_requested.emit(target)
 			else:
 				world.notify("This lift is sealed. Defeat the guardian; the final lift also needs both hidden seals.")
+		"gust_vane":
+			if not _within_reach(player) or not player.has_method("start_gust_ride"):
+				return
+			if not state.has_item("gale_mantle"):
+				world.notify("The Gale Mantle is needed to catch this gust.")
+			elif not state.has_flag(3, "gate_open"):
+				world.notify("Unlock the Storm Gate to reach the windways.")
+			else:
+				player.start_gust_ride(data["landing"], bool(data.get("opens_wind", false)))
+		"wind_winch":
+			if _done() or not _within_reach(player) or not player.is_on_floor() or player.is_riding_gust:
+				return
+			if not state.has_flag(3, "wind_open") or not state.has_flag(3, "gate_open"):
+				world.notify("Ride the currents to the west landing first.")
+				return
+			state.set_flag(3, "shortcut_open")
+			state.play_cue("bell")
+			world.notify("The bridge lowers. The dry return to the east bank is open.")
 		"wind_gate", "arcane_gate":
 			var item: String = "gale_mantle" if kind == "wind_gate" else "aether_sight"
 			if state.has_item(item):

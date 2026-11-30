@@ -31,6 +31,15 @@ func _feature(id: String) -> Node:
 		_check("feature exists: " + id, false)
 	return result
 
+func _place_at_water_feature(level: Node, hero: CharacterBody3D, id: String) -> Node3D:
+	var target: Node3D = level.get_feature(id)
+	var feet_y: float = target.position.y - 0.8 if hero.is_diving else 0.08
+	hero.global_position = Vector3(target.position.x + 1.5, feet_y, target.position.z)
+	return target
+
+func _use_water_feature(level: Node, hero: CharacterBody3D, id: String) -> void:
+	_place_at_water_feature(level, hero, id).interact(hero)
+
 func _load(index: int) -> void:
 	_check("earned travel to floor " + str(index + 1), state.change_floor(index))
 	world.load_floor(index)
@@ -98,17 +107,25 @@ func _test_main_transitions() -> void:
 	game.world.get_feature("checkpoint").interact(game.player)
 	game.hud._close_refuge()
 	var checkpoint_position: Vector3 = game.world.cell_to_world(shared.checkpoint_cell) + Vector3(0, 0.08, 0)
-	game.world.get_feature("dive_station").interact(game.player)
+	_use_water_feature(game.world, game.player, "dive_station")
 	_check("main scene enters real underwater environment", game.player.is_diving and game.player.camera.environment != null and game.player.global_position.y < -2.0)
 	game.player.take_damage(10000.0, game.player.global_position + Vector3.RIGHT)
 	await create_timer(1.45).timeout
 	_freeze_main(game)
 	_check("same-floor underwater death restores dry full-health player", not game.player._dead and not game.player.is_diving and game.player.hp == game.player.max_hp and game.player.camera.environment == null)
 	_check("same-floor death returns to actual checkpoint", game.world.current_floor == 1 and game.player.global_position.distance_to(checkpoint_position) < 0.01 and shared.has_item("tide_charm"))
+	shared.set_checkpoint(1, Vector2i(27, 9))
+	_use_water_feature(game.world, game.player, "dive_station")
+	game.player.cancel_combat()
+	game.player.take_damage(10000.0, game.player.global_position + Vector3.RIGHT)
+	await create_timer(1.45).timeout
+	_freeze_main(game)
+	var water_entry: Vector2i = Vector2i(1, 1)
+	_check("underwater death with a legacy flooded checkpoint returns to the dry Water entrance", not game.player._dead and not game.player.is_diving and game.player.camera.environment == null and game.world.world_to_cell(game.player.global_position) == water_entry and game.player.global_position.y >= 0.0)
 	shared.set_checkpoint(0, Vector2i(1, 1))
 	shared.set_flag(1, "key_collected")
 	game.player.cancel_combat()
-	game.world.get_feature("dive_station").interact(game.player)
+	_use_water_feature(game.world, game.player, "dive_station")
 	game.player.take_damage(10000.0, game.player.global_position + Vector3.RIGHT)
 	await create_timer(1.45).timeout
 	_freeze_main(game)
@@ -162,7 +179,7 @@ func _test_main_transitions() -> void:
 	game.player.stamina = 51.0
 	shared.equip_weapon("bow")
 	game.player.cancel_combat()
-	game.world.get_feature("dive_station").interact(game.player)
+	_use_water_feature(game.world, game.player, "dive_station")
 	_check("travel regression starts with pending real bow attack", game.player.attempt_attack() and not game.player._pending_attack.is_empty())
 	var stamina_after_attack: float = game.player.stamina
 	game._travel(0)
@@ -234,6 +251,7 @@ func _run() -> void:
 	actor.global_position = world.get_spawn_position()
 	await physics_frame
 	await physics_frame
+	_place_at_water_feature(world, actor, "dive_station")
 	var before_dive: Vector3 = actor.global_position
 	_feature("dive_station").interact(actor)
 	_feature("floor_key").interact(actor)
@@ -273,11 +291,11 @@ func _run() -> void:
 
 	await _load(1)
 	var original_environment: Environment = actor.camera.environment
-	_feature("dive_station").interact(actor)
+	_use_water_feature(world, actor, "dive_station")
 	_check("charm opens real submerged depth and underwater camera", actor.is_diving and actor.global_position.y < -2.0 and actor.camera.environment != original_environment)
-	_feature("floor_key").interact(actor)
+	_use_water_feature(world, actor, "floor_key")
 	_check("submerged key is obtainable while diving", state.has_flag(1, "key_collected"))
-	_feature("return_bubble").interact(actor)
+	_use_water_feature(world, actor, "return_bubble")
 	_check("return bubbles restore dry depth and camera", not actor.is_diving and actor.global_position.y > 0.0 and actor.camera.environment == original_environment)
 	_feature("key_gate").interact(actor)
 	_check("submerged key releases Water gate", state.has_flag(1, "gate_open") and _feature("key_gate").collision_layer == 0)

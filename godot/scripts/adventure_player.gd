@@ -38,8 +38,8 @@ var _attack_duration: float = 0.0
 var _windup_time: float = 0.0
 var _pending_attack: Dictionary = {}
 var _stats_clock: float = 0.0
-var _dive_y: float = 0.0
-var _capture_dive_depth: bool = false
+var _swim_bottom: float = -INF
+var _swim_top: float = INF
 var _weapon_pivot: Node3D
 var _shield_visual: Node3D
 var _visual_key: String = ""
@@ -146,9 +146,6 @@ func _physics_process(delta: float) -> void:
 	if _dead:
 		velocity = Vector3.ZERO
 		return
-	if _capture_dive_depth:
-		_dive_y = global_position.y
-		_capture_dive_depth = false
 	_advance_combat(delta)
 	var look: Vector2 = Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
 	if look.length() > 0.18:
@@ -177,6 +174,7 @@ func _physics_process(delta: float) -> void:
 	var direction: Vector3 = (transform.basis * Vector3(movement.x, 0.0, movement.y)).normalized()
 	var speed: float = 4.8
 	if is_diving:
+		direction = (global_basis.x * movement.x + camera.global_basis.z * movement.y).normalized()
 		speed = 2.7 + (0.35 * maxi(0, state.tool_level("tide_charm") - 1) if state != null else 0.0)
 	elif Input.is_action_pressed("adventure_sprint") and movement.length() > 0.1 and stamina > 0.0 and not is_blocking and not is_attacking:
 		speed = 7.1
@@ -191,10 +189,12 @@ func _physics_process(delta: float) -> void:
 		speed = 9.5
 	velocity.x = direction.x * speed * movement.length() if not is_dodging else direction.x * speed
 	velocity.z = direction.z * speed * movement.length() if not is_dodging else direction.z * speed
-	_update_vertical_motion(delta, Input.is_action_just_pressed("adventure_jump"))
-	move_and_slide()
 	if is_diving:
-		global_position.y = _dive_y
+		var swim_rise: float = direction.y * speed * movement.length()
+		velocity.y = clampf(swim_rise, (_swim_bottom - global_position.y) / delta, (_swim_top - global_position.y) / delta)
+	else:
+		_update_vertical_motion(delta, Input.is_action_just_pressed("adventure_jump"))
+	move_and_slide()
 	if _regen_delay <= 0.0 and not is_guard_broken:
 		stamina = minf(max_stamina, stamina + delta * (12.0 if is_blocking else 27.0))
 	_shield_visual.visible = state != null and state.has_item("buckler")
@@ -311,11 +311,6 @@ func _fire_projectile(attack: Dictionary) -> void:
 	projectile.global_position = camera.global_position
 
 func _update_vertical_motion(delta: float, jump_pressed: bool) -> void:
-	if is_diving:
-		velocity.y = 0.0
-		_jump_buffer = 0.0
-		_ground_grace = 0.0
-		return
 	_ground_grace = JUMP_GRACE if is_on_floor() else maxf(_ground_grace - delta, 0.0)
 	var can_jump: bool = not (is_attacking or is_dodging or is_guard_broken or is_blocking)
 	if not can_jump:
@@ -413,8 +408,18 @@ func set_diving(active: bool) -> void:
 	is_diving = active
 	_ground_grace = 0.0
 	_jump_buffer = 0.0
-	_capture_dive_depth = active
+	motion_mode = MOTION_MODE_FLOATING if active else MOTION_MODE_GROUNDED
+	if active and is_dodging:
+		_dodge_time = 0.0
+		_invulnerability_time = 0.0
+		is_dodging = false
+	_swim_bottom = -INF
+	_swim_top = INF
 	velocity.y = 0.0
+
+func set_swim_limits(bottom: float, top: float) -> void:
+	_swim_bottom = bottom
+	_swim_top = top
 
 func cancel_combat() -> void:
 	_ground_grace = 0.0

@@ -1,6 +1,8 @@
 class_name AdventureFeature
 extends StaticBody3D
 
+const LakeFittings = preload("res:/" + "/scripts/lake_fittings.gd")
+
 var world: Node
 var data: Dictionary = {}
 var visual: MeshInstance3D
@@ -22,10 +24,14 @@ func configure(owner_world: Node, definition: Dictionary) -> void:
 		size = Vector3(2.9, 2.7, 0.36)
 	elif kind == "bridge":
 		size = Vector3(2.9, 1.8, 0.32)
+	elif kind == "dive_station":
+		size = Vector3(1.06, 1.20, 1.06)
+	elif kind == "lake_winch":
+		size = Vector3(0.96, 1.5, 1.02)
 	elif kind == "bridge_lever":
 		size = Vector3(0.8, 0.8, 0.8)
 	elif kind == "water_key":
-		size = Vector3(0.3, 0.38, 0.3)
+		size = Vector3(0.58, 0.93, 0.58)
 	elif kind == "return_bubble":
 		size = Vector3(0.42, 0.68, 0.42)
 	size = data.get("size", size)
@@ -60,6 +66,9 @@ func configure(owner_world: Node, definition: Dictionary) -> void:
 	visual.material_override = material
 	visual.visibility_range_end = 38.0
 	add_child(visual)
+	if kind in ["dive_station", "lake_winch", "water_key"]:
+		visual.mesh = LakeFittings.model(kind)
+		visual.material_override = null
 	if kind == "return_bubble":
 		for i in range(2):
 			var small_bubble: MeshInstance3D = MeshInstance3D.new()
@@ -79,6 +88,12 @@ func configure(owner_world: Node, definition: Dictionary) -> void:
 	label.visibility_range_end = 8.0
 	add_child(label)
 	refresh()
+
+func _within_lake_reach(player: Node) -> bool:
+	var eye: Vector3 = player.global_position + Vector3.UP * 1.52
+	if "camera" in player and is_instance_valid(player.camera):
+		eye = player.camera.global_position
+	return eye.distance_squared_to(global_position) <= 3.85 * 3.85
 
 func _state() -> Node:
 	return world.state if is_instance_valid(world) else null
@@ -106,7 +121,7 @@ func refresh() -> void:
 	else:
 		collision_layer = 9 if blocking else 8
 	visual.visible = visual.visible and kind != "dive_hatch"
-	label.visible = label.visible and kind != "dive_hatch"
+	label.visible = label.visible and kind not in ["dive_hatch", "dive_station", "return_bubble", "lake_winch", "water_key"]
 
 func prompt() -> String:
 	var kind: String = str(data["kind"])
@@ -124,8 +139,12 @@ func prompt() -> String:
 		"lever": return "Pull lever: open permanent return shortcut"
 		"bridge_lever": return "Shoot the raised chain ring with the bow"
 		"bridge": return "Raised lava bridge: shoot its chain ring"
-		"dive_station": return "Dive for the submerged key" if state.has_item("tide_charm") else "Diving requires the Tide Charm"
-		"return_bubble": return "Ride the bubbles back to the dry passage"
+		"dive_station": return "Enter the lake with the Tide Charm" if state.has_item("tide_charm") else "Diving requires the Tide Charm"
+		"return_bubble": return str(data.get("label", "Ride the current to shore"))
+		"lake_winch":
+			if _done():
+				return "The west sluice stands open"
+			return "Turn the Tide Key to open the return sluice" if state.has_flag(world.current_floor, "key_collected") else "The sluice winch needs the submerged Tide Key"
 		"wind_gate": return "Use Gale Mantle to still the wind" if state.has_item("gale_mantle") else "The Gale Mantle is required"
 		"arcane_gate": return "Reveal the true passage" if state.has_item("aether_sight") else "Aether Sight is required"
 		"secret_staff": return "Burn the sealed roots with a staff shot" if state.has_item("aether_sight") else "Ancient root ward: Aether Sight reveals its seal"
@@ -164,11 +183,15 @@ func interact(player: Node) -> void:
 			world.notify("Rested. Checkpoint saved." if saved else "Rested. Save failed. Keep this journey open and retry.")
 			world.refuge_requested.emit()
 		"key", "water_key":
-			if kind == "water_key" and (not state.has_item("tide_charm") or player.global_position.y > -1.0):
-				world.notify("The Tide Key lies underwater. Use the dive station.")
+			if kind == "water_key" and (not state.has_item("tide_charm") or not player.is_diving or player.global_position.y > global_position.y + 0.9 or not _within_lake_reach(player)):
+				world.notify("Dive with the Tide Charm and swim down to the key.")
 				return
 			state.set_flag(world.current_floor, "key_collected")
-			world.notify("Floor key recovered.")
+			if kind == "water_key":
+				state.play_cue("pickup")
+				world.notify("Tide Key recovered. Ride the west-bank current to the sluice winch.")
+			else:
+				world.notify("Floor key recovered.")
 		"gate":
 			if state.has_flag(world.current_floor, "key_collected"):
 				state.set_flag(world.current_floor, "gate_open")
@@ -180,9 +203,20 @@ func interact(player: Node) -> void:
 		"bridge_lever", "bridge":
 			world.notify("Aim a bow shot at the raised chain ring. Rest to refill arrows.")
 		"dive_station":
-			world.begin_dive(player)
+			if not player.is_diving and _within_lake_reach(player):
+				world.begin_dive(player, data)
 		"return_bubble":
-			world.end_dive(player)
+			if player.is_diving and _within_lake_reach(player):
+				world.end_dive(player, data)
+		"lake_winch":
+			if _done() or player.is_diving or not _within_lake_reach(player):
+				return
+			if not state.has_flag(world.current_floor, "key_collected"):
+				world.notify("The winch needs the Tide Key from the lake bed.")
+				return
+			state.set_flag(world.current_floor, str(data["flag"]))
+			state.play_cue("bell")
+			world.notify("The west sluice opens. Follow the dry passage back to the entrance.")
 		"lift_up", "lift_down", "exit":
 			var target: int = int(data.get("target_floor", world.current_floor))
 			if state.can_travel_to(target):

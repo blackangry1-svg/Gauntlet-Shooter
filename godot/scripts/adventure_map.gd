@@ -32,6 +32,9 @@ func _draw() -> void:
 		var wall: bool = grid[cell.y][cell.x] == "#"
 		var color := Color(0.13, 0.17, 0.21) if wall else Color(0.39, 0.46, 0.48)
 		draw_rect(Rect2(Vector2(cell) * step, Vector2.ONE * step), color)
+	for cell: Vector2i in map_data.get("water_cells", []):
+		if seen.has(cell):
+			draw_rect(Rect2(Vector2(cell) * step, Vector2.ONE * step), Color(0.12, 0.46, 0.62))
 	for marker: Dictionary in map_data.get("markers", []):
 		var cell: Vector2i = marker["cell"]
 		if seen.has(cell) and not str(marker.get("name", "")).is_empty():

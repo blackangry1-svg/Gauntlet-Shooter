@@ -14,6 +14,14 @@ const BELLCOURT_POSTERN := Vector2i(7, 6)
 const BELLCOURT_STONE_SPACING := 3.0
 const BELLCOURT_STEP_HEIGHT := 0.6
 
+const LAKE_ROOM := Rect2i(25, 5, 5, 7)
+const LAKE_BASIN := Rect2i(26, 6, 3, 5)
+const LAKE_NEAR_DOCK := Vector2i(29, 9)
+const LAKE_FAR_DOCK := Vector2i(25, 7)
+const LAKE_POSTERN := Vector2i(24, 7)
+const LAKE_BED_Y := -6.0
+const LAKE_WATERLINE := -0.25
+
 var state: Node
 var current_floor: int = 0
 var current_floor_node: Node3D
@@ -73,6 +81,12 @@ func get_floor_spec(index: int) -> Dictionary:
 		for cell: Vector2i in [Vector2i(6, 7), BELLCOURT_DAIS, BELLCOURT_POSTERN]:
 			var row: String = spec["grid"][cell.y]
 			spec["grid"][cell.y] = row.left(cell.x) + "." + row.substr(cell.x + 1)
+	elif index == 1:
+		for z in range(LAKE_ROOM.position.y, LAKE_ROOM.end.y):
+			var row: String = spec["grid"][z]
+			spec["grid"][z] = row.left(LAKE_ROOM.position.x) + ".".repeat(LAKE_ROOM.size.x) + row.substr(LAKE_ROOM.end.x)
+		var sluice_row: String = spec["grid"][LAKE_POSTERN.y]
+		spec["grid"][LAKE_POSTERN.y] = sluice_row.left(LAKE_POSTERN.x) + "." + sluice_row.substr(LAKE_POSTERN.x + 1)
 	spec["hidden_spawn"] = spec["enemy_spawns"][-1]["position"] if not spec["enemy_spawns"].is_empty() else spec["boss_spawn"]
 	return spec
 
@@ -103,6 +117,8 @@ func load_floor(index: int) -> void:
 	for raw in active_spec["markers"].get("hazards", []):
 		var cell: Vector2i = Maze.point(raw)
 		var entry: Vector2i = Maze.point(active_spec["markers"]["entry"])
+		if current_floor == 1 and LAKE_ROOM.has_point(cell):
+			continue
 		if absi(cell.x - entry.x) + absi(cell.y - entry.y) > 4:
 			_hazard_cells[Maze.cell_key(cell)] = true
 	_build_geometry()
@@ -116,7 +132,9 @@ func load_floor(index: int) -> void:
 	floor_built.emit(index)
 
 func get_floor_metrics(index: int) -> Dictionary:
-	return {"cell_size": 9.0 if index == 0 else 3.0, "wall_height": 5.4 if index == 0 else 3.2, "gate_size": Vector3(8.9, 5.4, 0.5) if index == 0 else Vector3(2.9, 2.7, 0.36)}
+	if index in [0, 1]:
+		return {"cell_size": 9.0, "wall_height": 5.4, "gate_size": Vector3(8.9, 5.4, 0.5)}
+	return {"cell_size": 3.0, "wall_height": 3.2, "gate_size": Vector3(2.9, 2.7, 0.36)}
 
 func cell_to_world_for_floor(cell: Vector2i, index: int) -> Vector3:
 	var width: float = float(get_floor_metrics(index)["cell_size"])
@@ -168,6 +186,13 @@ func get_spawn_yaw() -> float:
 	var direction: Vector3 = cell_to_world(available[0]) - cell_to_world(entry)
 	return atan2(-direction.x, -direction.z)
 
+func _lake_basin_cells() -> Array[Vector2i]:
+	var cells: Array[Vector2i] = []
+	for z in range(LAKE_BASIN.position.y, LAKE_BASIN.end.y):
+		for x in range(LAKE_BASIN.position.x, LAKE_BASIN.end.x):
+			cells.append(Vector2i(x, z))
+	return cells
+
 func _compute_blocked_cells() -> Dictionary:
 	var blocked: Dictionary = {}
 	if active_spec.is_empty():
@@ -182,7 +207,10 @@ func _compute_blocked_cells() -> Dictionary:
 		if state == null or not state.has_flag(0, "bellcourt_open"):
 			blocked[Maze.cell_key(BELLCOURT_POSTERN)] = true
 	if current_floor == 1:
-		blocked[Maze.cell_key(Maze.point(markers["key"]))] = true
+		for cell in _lake_basin_cells():
+			blocked[Maze.cell_key(cell)] = true
+		if state == null or not state.has_flag(1, "lake_shortcut_open"):
+			blocked[Maze.cell_key(LAKE_POSTERN)] = true
 	if current_floor == 2 and (state == null or not state.has_flag(current_floor, "bridge_lowered")):
 		blocked[Maze.cell_key(Maze.point(markers["gate"]))] = true
 	if current_floor == 3 and (state == null or not state.has_flag(current_floor, "wind_open")):
@@ -225,7 +253,7 @@ func get_map_data() -> Dictionary:
 		markers.append({"id": definition["id"], "kind": definition["kind"], "cell": definition["cell"], "position": definition["position"], "name": definition.get("label", ""), "done": done})
 	if active_spec.has("markers"):
 		markers.append({"id": "guardian", "kind": "boss", "cell": Maze.point(active_spec["markers"]["boss"]), "position": active_spec["boss_spawn"], "name": active_spec["boss"], "done": state != null and state.has_flag(current_floor, "boss_defeated")})
-	return {"grid": grid.duplicate(), "markers": markers, "size": grid.size(), "floor": current_floor, "cell_size": cell_size}
+	return {"water_cells": _lake_basin_cells() if current_floor == 1 else [], "grid": grid.duplicate(), "markers": markers, "size": grid.size(), "floor": current_floor, "cell_size": cell_size}
 
 func get_feature(id: String) -> Node:
 	return features.get(id)
@@ -284,10 +312,10 @@ func _feature_definitions(spec: Dictionary, index: int) -> Array[Dictionary]:
 	if index > 0:
 		result.append(_definition(index, "lift_down", "lift_down", entry, "Return to floor " + str(index), Color(0.4, 0.65, 0.9), {"target_floor": index - 1, "position": cell_to_world_for_floor(entry, index) + Vector3(0.8, 0.55, 0.65)}))
 	var key_kind: String = "water_key" if index == 1 else "key"
-	var key_position: Vector3 = cell_to_world_for_floor(key_cell, index) + (Vector3(-0.25, -2.53, -0.55) if index == 1 else Vector3(0, 0.55, 0))
+	var key_position: Vector3 = cell_to_world_for_floor(key_cell, index) + (Vector3(0, LAKE_BED_Y + 1.0, 0) if index == 1 else Vector3(0, 0.55, 0))
 	result.append(_definition(index, "floor_key", key_kind, key_cell, str(spec["key"]), Color(1.0, 0.84, 0.15), {"flag": "key_collected", "position": key_position}))
-	result.append(_definition(index, "key_gate", "gate", gate, "Key gate", Color(0.6, 0.4, 0.15), {"flag": "gate_open", "position": cell_to_world_for_floor(gate, index) + Vector3(0, 2.7 if index == 0 else 1.35, 0), "rotation_y": door_rotation}))
-	result.append(_definition(index, "shortcut_gate", "shortcut", shortcut, "Return gate", Color(0.32, 0.6, 0.46), {"flag": "shortcut_open", "position": cell_to_world_for_floor(shortcut, index) + Vector3(0, 2.7 if index == 0 else 1.35, 0), "rotation_y": PI * 0.5 if shortcut.x % 2 == 0 else 0.0}))
+	result.append(_definition(index, "key_gate", "gate", gate, "Key gate", Color(0.6, 0.4, 0.15), {"flag": "gate_open", "position": cell_to_world_for_floor(gate, index) + Vector3(0, 2.7 if index in [0, 1] else 1.35, 0), "rotation_y": door_rotation}))
+	result.append(_definition(index, "shortcut_gate", "shortcut", shortcut, "Return gate", Color(0.32, 0.6, 0.46), {"flag": "shortcut_open", "position": cell_to_world_for_floor(shortcut, index) + Vector3(0, 2.7 if index in [0, 1] else 1.35, 0), "rotation_y": PI * 0.5 if shortcut.x % 2 == 0 else 0.0}))
 	result.append(_definition(index, "return_lever", "lever", Maze.point(markers["lever"]), "Return lever", Color(0.5, 0.9, 0.55), {"flag": "shortcut_open"}))
 	result.append(_definition(index, "merchant", "merchant", merchant_cell, "Captive tower smith", Color(0.85, 0.6, 0.32), {"flag": "merchant_free"}))
 	result.append(_definition(index, "supply_cache", "loot", loot_cell, "Hidden supplies", Color(0.9, 0.7, 0.3), {"flag": "supply_cache"}))
@@ -300,11 +328,18 @@ func _feature_definitions(spec: Dictionary, index: int) -> Array[Dictionary]:
 		result.append(_definition(index, "bellcourt_postern", "shortcut", BELLCOURT_POSTERN, "Bellcourt postern", Color(0.43, 0.54, 0.38), {"position": cell_to_world_for_floor(BELLCOURT_POSTERN, 0) + Vector3.UP * 2.7, "flag": "bellcourt_open", "hint": "Ring the brass bell above the three court stones"}))
 		result.append(_definition(index, "sun_roots", "secret_staff", secret_cell, "Sun-sealed roots", Color(0.5, 0.6, 0.22), {"flag": "sun_secret"}))
 	elif index == 1:
-		var accessible: Array[Vector2i] = Maze.neighbors(source_grid, key_cell, blocked)
-		var station: Vector2i = accessible[0] if not accessible.is_empty() else entry
-		result.append(_definition(index, "dive_station", "dive_station", station, "Dive station", Color(0.2, 0.65, 0.95)))
-		result.append(_definition(index, "dive_hatch", "dive_hatch", key_cell, "", Color(0.2, 0.6, 0.9), {"position": cell_to_world_for_floor(key_cell, index) + Vector3(0, 1.35, 0), "rotation_y": PI * 0.5 if station.x != key_cell.x else 0.0}))
-		result.append(_definition(index, "return_bubble", "return_bubble", key_cell, "Return bubbles", Color(0.4, 0.9, 1.0), {"position": cell_to_world_for_floor(key_cell, index) + Vector3(0.6, -2.28, -0.4)}))
+		for dock: Vector2i in [LAKE_NEAR_DOCK, LAKE_FAR_DOCK]:
+			var near_bank := dock == LAKE_NEAR_DOCK
+			var inward := Vector3.LEFT if near_bank else Vector3.RIGHT
+			var landing := cell_to_world_for_floor(dock, index)
+			var dive := landing + inward * 6.5 + Vector3.DOWN * 2.7
+			var descent_id := "dive_station" if near_bank else "far_bank_dive"
+			var bubble_id := "return_bubble" if near_bank else "far_return_bubble"
+			var bank_name := "East landing" if near_bank else "West sluice"
+			result.append(_definition(index, descent_id, "dive_station", dock, bank_name + " · Dive", Color(0.2, 0.75, 0.85), {"position": landing + inward * 3.25 + Vector3.UP * 0.6, "dive_position": dive, "dive_yaw": PI * 0.5 if near_bank else -PI * 0.5}))
+			result.append(_definition(index, bubble_id, "return_bubble", dock + Vector2i(-1 if near_bank else 1, 0), bank_name + " · Surface", Color(0.4, 0.95, 0.92), {"position": dive + Vector3(0, 0.7, 1.2), "landing_position": landing + Vector3.UP * 0.08}))
+		result.append(_definition(index, "lake_winch", "lake_winch", LAKE_FAR_DOCK, "West sluice winch", Color(0.95, 0.66, 0.23), {"position": cell_to_world_for_floor(LAKE_FAR_DOCK, index) + Vector3(-2.6, 0.8, 0), "flag": "lake_shortcut_open"}))
+		result.append(_definition(index, "lake_shortcut_gate", "shortcut", LAKE_POSTERN, "West sluice", Color(0.26, 0.54, 0.57), {"position": cell_to_world_for_floor(LAKE_POSTERN, index) + Vector3.UP * 2.7, "rotation_y": PI * 0.5, "flag": "lake_shortcut_open", "hint": "The winch stands on the lake side of this sluice."}))
 	elif index == 2:
 		result.append(_definition(index, "lava_bridge", "bridge", gate, "Raised lava bridge", Color(0.42, 0.25, 0.1), {"flag": "bridge_lowered", "position": cell_to_world_for_floor(gate, index) + Vector3(0, 0.9, 0), "rotation_y": door_rotation}))
 		result.append(_definition(index, "bridge_lever", "bridge_lever", Maze.point(markers["lever"]), "Bow chain ring", Color(1.0, 0.55, 0.15), {"flag": "bridge_lowered", "position": cell_to_world_for_floor(Maze.point(markers["lever"]), index) + Vector3(0, 3.55, 0)}))
@@ -337,6 +372,8 @@ func _enemy_spawns(spec: Dictionary, index: int) -> Array[Dictionary]:
 	for z in range(spec["grid"].size()):
 		for x in range(str(spec["grid"][z]).length()):
 			var cell: Vector2i = Vector2i(x, z)
+			if index == 1 and LAKE_BASIN.has_point(cell):
+				continue
 			if not Maze.is_open(spec["grid"], cell) or reserved.has(Maze.cell_key(cell)):
 				continue
 			if absi(x - entry.x) + absi(z - entry.y) < 8 or absi(x - boss_cell.x) + absi(z - boss_cell.y) < 5:
@@ -381,10 +418,12 @@ func _material(key: String, color_value: Color, texture_name: String = "") -> St
 	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	material.roughness = 1.0
 	material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
-	if key == "wall0":
+	if key in ["wall0", "wall1"]:
 		material.uv1_scale = Vector3(3.0, 1.6875, 1.0)
-	elif key == "floor0":
+	elif key in ["floor0", "floor1"]:
 		material.uv1_scale = Vector3(3.0, 3.0, 1.0)
+	if texture_name in ["aqueduct_floor.jpg", "aqueduct_wall.jpg"]:
+		material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	if not texture_name.is_empty():
 		var path: String = "res:/" + "/assets/textures/" + texture_name
 		if ResourceLoader.exists(path):
@@ -445,8 +484,11 @@ func _build_geometry() -> void:
 	var floor_transforms: Array[Transform3D] = []
 	var sand_transforms: Array[Transform3D] = []
 	var omitted: Dictionary = {}
-	var special: Vector2i = Maze.point(active_spec["markers"]["key" if current_floor == 1 else "gate"])
-	if current_floor in [1, 2]:
+	var special: Vector2i = Maze.point(active_spec["markers"]["gate"])
+	if current_floor == 1:
+		for cell in _lake_basin_cells():
+			omitted[Maze.cell_key(cell)] = true
+	elif current_floor == 2:
 		omitted[Maze.cell_key(special)] = true
 	for z in range(grid.size()):
 		for x in range(grid[z].length()):
@@ -477,10 +519,10 @@ func _build_geometry() -> void:
 			var driftwood: MeshInstance3D = _box_visual("Driftwood" + str(i), entry + Vector3(0.5 + i * 0.2, 0.14, -0.9 + i * 0.3), Vector3(0.9, 0.18, 0.22), _material("driftwood", Color(0.36, 0.24, 0.14)))
 			driftwood.rotation.y = float(i) * 0.45
 	if current_floor == 1:
-		_build_dive_pocket(special)
+		_build_lake()
 		for key in _hazard_cells:
 			var parts: PackedStringArray = str(key).split(":")
-			_box_visual("ShallowWater", cell_to_world(Vector2i(int(parts[0]), int(parts[1]))) + Vector3(0, 0.03, 0), Vector3(2.9, 0.04, 2.9), _material("shallow_water", Color(0.16, 0.42, 0.58)))
+			_box_visual("ShallowWater", cell_to_world(Vector2i(int(parts[0]), int(parts[1]))) + Vector3(0, 0.03, 0), Vector3(cell_size - 0.1, 0.04, cell_size - 0.1), _material("shallow_water", Color(0.16, 0.42, 0.58)))
 	if current_floor == 2:
 		_build_bridge(special)
 		for key in _hazard_cells:
@@ -529,29 +571,91 @@ func _build_earth_skyline() -> void:
 	_multimesh("EarthDistantSkyline", transforms, _material("earth_skyline", Color(0.1, 0.18, 0.16)))
 	_stats["skyline_instances"] = transforms.size()
 
-func _build_dive_pocket(cell: Vector2i) -> void:
-	var origin: Vector3 = cell_to_world(cell)
-	var body: StaticBody3D = StaticBody3D.new()
-	body.name = "SubmergedKeyPocket"
+func _build_lake() -> void:
+	var center := (cell_to_world(LAKE_BASIN.position) + cell_to_world(LAKE_BASIN.end - Vector2i.ONE)) * 0.5
+	var span := Vector2(LAKE_BASIN.size) * cell_size
+	var half := span * 0.5
+	var body := StaticBody3D.new()
+	body.name = "LakeBasinPhysics"
 	body.collision_layer = 1
 	body.collision_mask = 0
-	var positions: Array[Vector3] = [Vector3(0, -3.1, 0), Vector3(-1.5, -1.5, 0), Vector3(1.5, -1.5, 0), Vector3(0, -1.5, -1.5), Vector3(0, -1.5, 1.5)]
-	var sizes: Array[Vector3] = [Vector3(3, 0.2, 3), Vector3(0.2, 3, 3), Vector3(0.2, 3, 3), Vector3(3, 3, 0.2), Vector3(3, 3, 0.2)]
-	for i in range(positions.size()):
-		var shape: CollisionShape3D = CollisionShape3D.new()
-		var box: BoxShape3D = BoxShape3D.new()
-		box.size = sizes[i]
-		shape.shape = box
-		shape.position = origin + positions[i]
-		body.add_child(shape)
-		var stone_material: Material = _material("pocket_floor", Color(0.7, 0.82, 0.86), "aqueduct_floor.jpg") if i == 0 else _material("pocket_wall", Color(0.55, 0.73, 0.8), "aqueduct_wall.jpg")
-		_box_visual("PocketStone", origin + positions[i], sizes[i], stone_material)
-	for x in [-1.27, 1.27]:
-		for z in [-1.27, 1.27]:
-			_box_visual("PocketStonePillar", origin + Vector3(x, -1.6, z), Vector3(0.16, 2.8, 0.16), _material("pocket_trim", Color(0.3, 0.48, 0.53)))
 	current_floor_node.add_child(body)
-	var surface: Material = _material("water_surface", Color(0.17, 0.55, 0.72))
-	_box_visual("DiveWaterSurface", origin + Vector3(0, 0.02, 0), Vector3(3, 0.04, 3), surface)
+	var bed_pos := center + Vector3.UP * (LAKE_BED_Y - 0.125)
+	var bed_size := Vector3(span.x, 0.25, span.y)
+	_lake_collider(body, bed_pos, bed_size)
+	var bed := _material("lakebed", Color(0.38, 0.58, 0.57), "aqueduct_floor.jpg")
+	bed.uv1_scale = Vector3(span.x / 3.0, span.y / 3.0, 1.0)
+	_box_visual("LakeBed", bed_pos, bed_size, bed)
+	var stone := _material("lake_arch_stone", Color(0.48, 0.60, 0.63), "aqueduct_wall.jpg")
+	var stones: Array[Transform3D] = []
+	for sign_value: float in [-1.0, 1.0]:
+		var long_side := center + Vector3(sign_value * (half.x + 0.12), LAKE_BED_Y * 0.5, 0)
+		var long_size := Vector3(0.24, -LAKE_BED_Y, span.y + 0.48)
+		var end_side := center + Vector3(0, LAKE_BED_Y * 0.5, sign_value * (half.y + 0.12))
+		var end_size := Vector3(span.x, -LAKE_BED_Y, 0.24)
+		_lake_collider(body, long_side, long_size)
+		_lake_collider(body, end_side, end_size)
+		stones.append(Transform3D(Basis.IDENTITY.scaled(long_size), long_side))
+		stones.append(Transform3D(Basis.IDENTITY.scaled(end_size), end_side))
+	# Three stone spans frame the key and docks. Only their ground-level piers need physics.
+	for z: float in [-18.0, 0.0, 18.0]:
+		var span_origin := center + Vector3.BACK * z
+		for side: float in [-1.0, 1.0]:
+			var pier_pos := span_origin + Vector3(side * (half.x + 1.3), 2.5, 0)
+			var pier_size := Vector3(1.2, 5.0, 1.5)
+			_lake_collider(body, pier_pos, pier_size)
+			stones.append(Transform3D(Basis.IDENTITY.scaled(pier_size), pier_pos))
+			var spring := pier_pos + Vector3.UP * 2.35
+			var knee := span_origin + Vector3(side * 9.0, 7.65, 0)
+			var crown := span_origin + Vector3.UP * 8.8
+			for segment: Array in [[spring, knee], [knee, crown]]:
+				var a: Vector3 = segment[0]
+				var b: Vector3 = segment[1]
+				var beam := Basis(Vector3.BACK, atan2(b.y - a.y, b.x - a.x)) * Basis.from_scale(Vector3(a.distance_to(b) + 0.12, 0.85, 1.5))
+				stones.append(Transform3D(beam, (a + b) * 0.5))
+	_multimesh("LakeAqueductStone", stones, stone)
+	var ceiling := _material("aqueduct_vault", Color(0.26, 0.36, 0.40), "aqueduct_wall.jpg")
+	ceiling.uv1_scale = Vector3(88, 88, 1)
+	var extent := grid.size() * cell_size
+	_box_visual("AqueductCeiling", Vector3.UP * 9.4, Vector3(extent, 0.35, extent), ceiling)
+	var boundary: Array[Transform3D] = []
+	var outer_edge := extent * 0.5 - 0.25
+	for side: float in [-1.0, 1.0]:
+		boundary.append(Transform3D(Basis.from_scale(Vector3(0.5, 4.1, extent)), Vector3(side * outer_edge, 7.4, 0)))
+		boundary.append(Transform3D(Basis.from_scale(Vector3(extent, 4.1, 0.5)), Vector3(0, 7.4, side * outer_edge)))
+	_multimesh("CavernUpperWalls", boundary, _material("aqueduct_dark_stone", Color(0.20, 0.28, 0.30)))
+	var surface := ShaderMaterial.new()
+	surface.shader = load("res:/" + "/assets/lake_surface.gdshader")
+	surface.set_shader_parameter("half_span", half)
+	_box_visual("LakeWaterSurface", center + Vector3.UP * LAKE_WATERLINE, Vector3(span.x, 0.04, span.y), surface)
+	# A static amber dais identifies the key on the lakebed. Turquoise stripes mark surfacing bells.
+	var gold := _material("tide_key_brass", Color(0.91, 0.65, 0.24))
+	var key_center := cell_to_world(Maze.point(active_spec["markers"]["key"]))
+	_box_visual("DrownedKeyDais", key_center + Vector3.UP * (LAKE_BED_Y + 0.018), Vector3(2.8, 0.036, 2.8), stone)
+	var inlay: Array[Transform3D] = []
+	for direction: Vector3 in [Vector3.FORWARD, Vector3.RIGHT, Vector3.BACK, Vector3.LEFT]:
+		var inlay_size := Vector3(0.28, 0.04, 1.45) if direction.z != 0 else Vector3(1.45, 0.04, 0.28)
+		inlay.append(Transform3D(Basis.IDENTITY.scaled(inlay_size), key_center + direction * 2.2 + Vector3.UP * (LAKE_BED_Y + 0.03)))
+	_multimesh("KeyCompassInlay", inlay, gold)
+	var turquoise := _material("surfacing_stones", Color(0.28, 0.77, 0.74))
+	var guides: Array[Transform3D] = []
+	for dock: Vector2i in [LAKE_NEAR_DOCK, LAKE_FAR_DOCK]:
+		var inward := Vector3.LEFT if dock == LAKE_NEAR_DOCK else Vector3.RIGHT
+		var rim := cell_to_world(dock) + inward * (cell_size * 0.5)
+		for offset: float in [-1.9, 1.9]:
+			guides.append(Transform3D(Basis.IDENTITY.scaled(Vector3(1.7, 0.055, 0.19)), rim - inward * 0.85 + Vector3(0, 0.03, offset)))
+			guides.append(Transform3D(Basis.IDENTITY.scaled(Vector3(0.10, 5.8, 0.19)), rim + inward * 0.06 + Vector3(0, -3.0, offset)))
+	_multimesh("SurfacingBellTiles", guides, turquoise)
+	_stats["lake_basin_cells"] = LAKE_BASIN.get_area()
+	_stats["lake_physics_shapes"] = body.get_child_count()
+
+func _lake_collider(body: StaticBody3D, position_value: Vector3, size_value: Vector3) -> void:
+	var box := BoxShape3D.new()
+	box.size = size_value
+	var collider := CollisionShape3D.new()
+	collider.shape = box
+	collider.position = position_value
+	body.add_child(collider)
 
 func _build_bridge(cell: Vector2i) -> void:
 	var origin: Vector3 = cell_to_world(cell)
@@ -586,42 +690,54 @@ func _build_landmarks() -> void:
 		label.visibility_range_end = 10.0
 		current_floor_node.add_child(label)
 
-func begin_dive(player: Node) -> void:
+func begin_dive(player: Node, station: Dictionary = {}) -> void:
+	if current_floor != 1:
+		return
 	if state == null or not state.has_item("tide_charm"):
 		notify("The Tide Charm is needed to breathe below the water.")
 		return
-	var key_cell: Vector2i = Maze.point(active_spec["markers"]["key"])
-	player.global_position = cell_to_world(key_cell) + Vector3(0, -2.95, 0.85)
-	player.rotation.y = 0.0
+	if station.is_empty():
+		station = features["dive_station"].data
+	_enter_lake(player, station["dive_position"], float(station["dive_yaw"]))
+
+func _enter_lake(player: Node, position_value: Vector3, yaw: float) -> void:
+	player.global_position = position_value
+	player.rotation.y = yaw
 	player.velocity = Vector3.ZERO
 	if player.has_method("set_diving"):
 		player.set_diving(true)
+	if player.has_method("set_swim_limits"):
+		player.set_swim_limits(LAKE_BED_Y + 0.05, -2.1)
 	if "camera" in player and is_instance_valid(player.camera):
-		player.camera.rotation.x = -0.5
-		_prior_camera_environment = player.camera.environment
-		_underwater_environment = Environment.new()
-		_underwater_environment.background_mode = Environment.BG_COLOR
-		_underwater_environment.background_color = Color(0.04, 0.16, 0.25)
-		_underwater_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-		_underwater_environment.ambient_light_color = Color(0.3, 0.55, 0.7)
-		_underwater_environment.ambient_light_energy = 0.65
-		_underwater_environment.fog_enabled = true
-		_underwater_environment.fog_light_color = Color(0.1, 0.35, 0.5)
-		_underwater_environment.fog_density = 0.05
+		player.camera.rotation.x = -0.22
+		if player.camera.environment != _underwater_environment or _underwater_environment == null:
+			_prior_camera_environment = player.camera.environment
+		if _underwater_environment == null:
+			_underwater_environment = Environment.new()
+			_underwater_environment.background_mode = Environment.BG_COLOR
+			_underwater_environment.background_color = Color(0.04, 0.16, 0.23)
+			_underwater_environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+			_underwater_environment.ambient_light_color = Color(0.3, 0.55, 0.7)
+			_underwater_environment.ambient_light_energy = 0.65
+			_underwater_environment.fog_enabled = true
+			_underwater_environment.fog_light_color = Color(0.10, 0.32, 0.38)
+			_underwater_environment.fog_density = 0.032
 		player.camera.environment = _underwater_environment
-	notify("Underwater: recover the Tide Key, then use the return bubbles.")
+	notify("Swim forward where you look. Dive to the amber key, then follow the turquoise tiles to a surfacing bell.")
 
-func end_dive(player: Node) -> void:
-	var station: Node = features.get("dive_station")
-	if not is_instance_valid(station):
+func end_dive(player: Node, bubble: Dictionary = {}) -> void:
+	if current_floor != 1:
 		return
-	player.global_position = cell_to_world(station.data["cell"]) + Vector3(0, 0.08, 0)
+	if bubble.is_empty():
+		bubble = features["return_bubble"].data
+	player.global_position = bubble["landing_position"]
 	player.velocity = Vector3.ZERO
 	if player.has_method("set_diving"):
 		player.set_diving(false)
 	if "camera" in player and is_instance_valid(player.camera):
 		player.camera.environment = _prior_camera_environment
-	notify("Returned to the dry passage.")
+		player.camera.rotation.x = 0.0
+	notify("Returned to the dry landing.")
 
 func fire_hazard_damage(chasm: bool = false) -> float:
 	if state == null or not state.has_item("ember_sigil"):
@@ -639,6 +755,18 @@ func _physics_process(delta: float) -> void:
 		if not player is CharacterBody3D:
 			continue
 		var cell: Vector2i = world_to_cell(player.global_position)
+		if current_floor == 1 and LAKE_BASIN.has_point(cell) and player.global_position.y < -0.65 and not player.is_diving:
+			if state != null and state.has_item("tide_charm"):
+				var entry: Vector3 = player.global_position
+				entry.y = -2.7
+				_enter_lake(player, entry, player.rotation.y)
+			else:
+				var near: Vector3 = cell_to_world(LAKE_NEAR_DOCK)
+				var far: Vector3 = cell_to_world(LAKE_FAR_DOCK)
+				var shore: Vector3 = near if player.global_position.distance_squared_to(near) < player.global_position.distance_squared_to(far) else far
+				player.global_position = shore + Vector3.UP * 0.08
+				player.velocity = Vector3.ZERO
+				notify("The current carries you to shore. Find the Tide Charm to dive.")
 		if current_floor == 2 and _burn_cooldown <= 0.0:
 			var chasm: bool = cell == Maze.point(active_spec["markers"]["gate"]) and player.global_position.y < -0.35
 			if chasm or _hazard_cells.has(Maze.cell_key(cell)):

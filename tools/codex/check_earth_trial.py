@@ -1,4 +1,4 @@
-"""Earth labyrinth and Bellcourt checks with explicitly isolated save files."""
+"""Adventure, Earth and Water labyrinth checks with explicitly isolated save files."""
 from pathlib import Path
 import argparse, json, re, subprocess, time
 ROOT = Path(__file__).resolve().parents[2]
@@ -6,9 +6,9 @@ parser = argparse.ArgumentParser()
 parser.add_argument("--godot", required=True)
 args = parser.parse_args()
 engine = str(Path(args.godot).resolve())
-output = ROOT / ".codex-local" / "bellcourt" / "integrated"
+output = ROOT / ".codex-local" / "water-lake" / "integrated"
 output.mkdir(parents=True, exist_ok=True)
-scripts = ["test_suite", "test_adventure_state", "test_adventure_world", "test_adventure_combat", "test_adventure_campaign", "test_adventure_progression", "test_earth_width", "test_bellcourt"]
+scripts = ["test_suite", "test_adventure_state", "test_adventure_world", "test_adventure_combat", "test_adventure_campaign", "test_adventure_progression", "test_earth_width", "test_bellcourt", "test_water_lake"]
 records = []
 for name in scripts:
     start = time.monotonic()
@@ -25,7 +25,7 @@ for name in scripts:
         errors = re.findall(r"(?m)^(?:SCRIPT ERROR|ERROR):.*$", text)
         warnings = re.findall(r"(?m)^WARNING:.*$", text)
         failures = re.findall(r"(?m)^FAIL(?:ED)?\b.*$", text)
-        summaries = re.findall(r"(?m)^(?:TEST RESULTS|ADVENTURE(?: CONTRACT RESULTS| CAMPAIGN RESULTS| PROGRESSION|_WORLD_TESTS|_COMBAT_RESULT)|EARTH_WIDTH_TESTS|BELLCOURT_RESULT).*[^\r\n]", text)
+        summaries = re.findall(r"(?m)^(?:TEST RESULTS|ADVENTURE(?: CONTRACT RESULTS| CAMPAIGN RESULTS| PROGRESSION|_WORLD_TESTS|_COMBAT_RESULT)|EARTH_WIDTH_TESTS|BELLCOURT_RESULT|WATER_LAKE_RESULT).*[^\r\n]", text)
         record = {"check": name, "passed": result.returncode == 0 and not errors and not failures and bool(summaries), "exit_code": result.returncode, "seconds": round(time.monotonic()-start,3), "errors": errors, "warnings": warnings, "failures": failures, "summaries": summaries[-3:]}
     except subprocess.TimeoutExpired:
         record = {"check": name, "passed": False, "reason": "timeout"}

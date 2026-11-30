@@ -405,8 +405,10 @@ func _objective() -> String:
 		return "Guardian defeated. Explore sealed branches, visit the merchant, or use the lift to continue."
 	if not state.has_flag(floor, "key_collected"):
 		if floor == 1:
-			return "Find the dive station. The Tide Charm lets you descend for the submerged key."
+			return "Find the underground lake. Dive at the east landing and swim down to the key."
 		return "Explore branching corridors for this floor's key. Refuge lifts allow return journeys."
+	if floor == 1 and not state.has_flag(1, "lake_shortcut_open") and not state.has_flag(1, "gate_open"):
+		return "Surface at the west landing. The key turns its winch and also opens the guardian’s gate."
 	if not state.has_flag(floor, "gate_open"):
 		return "You hold the local key. Find its sealed gate and open the deeper maze."
 	if floor == 2 and not state.has_flag(floor, "bridge_lowered"):

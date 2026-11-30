@@ -16,6 +16,9 @@ class MockState extends Node:
 	var items: Dictionary = {}
 	var levels: Dictionary = {}
 	var flags: Dictionary = {}
+	var cues: Array[String] = []
+	func play_cue(id: String) -> void:
+		cues.append(id)
 	func tool_level(id: String) -> int:
 		return int(levels.get(id, 1))
 	func has_item(id: String) -> bool:
@@ -50,14 +53,16 @@ class MockState extends Node:
 
 class MockPlayer extends CharacterBody3D:
 	var camera: Camera3D
-	var diving: bool = false
+	var is_diving: bool = false
 	var hp: float = 100.0
 	func _init() -> void:
 		camera = Camera3D.new()
 		camera.position.y = 1.52
 		add_child(camera)
 	func set_diving(value: bool) -> void:
-		diving = value
+		is_diving = value
+	func set_swim_limits(_bottom: float, _top: float) -> void:
+		pass
 	func heal_to_full() -> void:
 		hp = 100.0
 	func take_damage(amount: float, _source: Vector3 = Vector3.ZERO) -> void:
@@ -160,24 +165,29 @@ func _run() -> void:
 	expect(state.has_flag(0, "hidden_guardian_awake"), "staff secret wakes hidden guardian")
 	world.load_floor(1)
 	await process_frame
-	player.position = world.get_spawn_position()
+	var station: Node3D = world.get_feature("dive_station")
+	player.position = station.position + Vector3(1.5, 0.08 - station.position.y, 0)
 	var dry_position: Vector3 = player.position
-	world.get_feature("dive_station").interact(player)
-	expect(player.position == dry_position and not player.diving, "charm-less dive is blocked")
+	station.interact(player)
+	expect(player.position == dry_position and not player.is_diving, "charm-less dive is blocked")
 	state.acquire_item("tide_charm")
-	world.get_feature("dive_station").interact(player)
-	expect(player.position.y < -2.0 and player.diving, "dive enters actual recessed pocket")
-	await physics_frame
+	station.interact(player)
+	expect(player.position.y < -2.0 and player.is_diving, "dive enters the lake below water")
 	var tide_key: Node3D = world.get_feature("floor_key")
-	var depth_ray: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(player.camera.global_position, tide_key.global_position, 9)
+	tide_key.interact(player)
+	expect(not state.has_flag(1, "key_collected"), "Tide Key is out of reach from dive entry")
+	expect(player.camera.global_position.y < 0.0 and player.camera.environment != null, "lake camera enters underwater environment")
+	player.position = tide_key.position + Vector3(1.5, -0.8, 0)
+	await physics_frame
+	var depth_ray := PhysicsRayQueryParameters3D.create(player.camera.global_position, tide_key.global_position, 9)
 	var depth_hit: Dictionary = world.get_world_3d().direct_space_state.intersect_ray(depth_ray)
-	expect(not depth_hit.is_empty() and depth_hit["collider"] == tide_key, "dive spawn has direct interaction line to small Tide Key")
-	expect(player.camera.global_position.y > -2.0 and player.camera.global_position.y < 0.0, "underwater camera remains inside pocket")
-	expect(player.camera.environment != null, "underwater camera environment")
-	world.get_feature("floor_key").interact(player)
-	expect(state.has_flag(1, "key_collected"), "submerged key acquired underwater")
-	world.get_feature("return_bubble").interact(player)
-	expect(player.position.y >= 0.0 and not player.diving, "bubble returns to dry passage")
+	expect(depth_hit.get("collider") == tide_key, "Tide Key is visible from the lakebed")
+	tide_key.interact(player)
+	expect(state.has_flag(1, "key_collected") and state.cues.has("pickup"), "submerged key acquired within reach with audio feedback")
+	var bubble: Node3D = world.get_feature("return_bubble")
+	player.position = bubble.position + Vector3(1.0, -1.2, 0)
+	bubble.interact(player)
+	expect(player.position.y >= 0.0 and not player.is_diving, "bubble returns to dry passage")
 	expect(player.camera.environment == null, "return restores camera environment")
 	world.get_feature("key_gate").interact(player)
 	expect(state.has_flag(1, "gate_open"), "dive key opens Water gate")

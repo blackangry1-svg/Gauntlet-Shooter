@@ -35,6 +35,10 @@ class MockState extends Node:
 	func set_checkpoint(floor_index: int, cell: Vector2i) -> void:
 		checkpoint_floor = floor_index
 		checkpoint_cell = cell
+	func rest_at_refuge(index: int, cell: Vector2i) -> bool:
+		set_checkpoint(index, cell)
+		restock_at_checkpoint()
+		return save_game()
 	func restock_at_checkpoint() -> void:
 		pass
 	func save_game() -> bool:

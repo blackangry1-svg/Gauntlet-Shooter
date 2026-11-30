@@ -185,6 +185,21 @@ func _test_main_transitions() -> void:
 	_check("refuge unlock is reflected by real weapon equip contract", shared.equip_weapon("sword") and shared.equipped_weapon == "sword")
 	game.hud._close_refuge()
 	_check("refuge return resumes game and restores observed mouse mode", not paused and not game.hud.refuge.visible and Input.mouse_mode == refuge_input_before)
+	await physics_frame
+	await physics_frame
+	_freeze_main(game)
+	var shore_cell: Vector2i = game.world.world_to_cell(game.player.global_position)
+	game.hud._update_map()
+	game.player.global_position = game.world.cell_to_world(Vector2i(5, 9))
+	_check("F5 save records newly reached Bellcourt before the next HUD tick", game.hud._save_journey() and shared.map_seen_cells(0).has(Vector2i(6, 8)))
+	_check("journal identifies the discovered court mechanism", game.hud._return_notes().contains("Bellcourt"))
+	shared.set_flag(0, "bellcourt_open")
+	game.hud._update_map()
+	_check("ringing bell removes the completed journal clue while stationary", not game.hud._return_notes().contains("Bellcourt"))
+	game.hud.discoveries.clear()
+	game.hud.refresh_floor()
+	game.hud._update_map()
+	_check("rebuilding HUD hydrates discovered map tiles from the active profile", game.hud.full_map.seen.has(shore_cell) and game.hud.full_map.seen.has(Vector2i(5, 9)))
 	current_scene = null
 	game.queue_free()
 	await physics_frame
@@ -321,7 +336,18 @@ func _run() -> void:
 	stage.queue_free()
 	await physics_frame
 	await physics_frame
+	await _wait_for_last_cue(state)
 	state.free()
 	await _test_main_transitions()
+	await _wait_for_last_cue(root.get_node("Adventure"))
 	print("ADVENTURE CAMPAIGN RESULTS: " + str(passed) + " passed; " + str(failed) + " failed")
 	quit(0 if failed == 0 else 1)
+
+func _wait_for_last_cue(owner_state: Node) -> void:
+	var voice: AudioStreamPlayer = owner_state._cue_player
+	if not is_instance_valid(voice):
+		return
+	var deadline: int = Time.get_ticks_msec() + 2000
+	while voice.playing and Time.get_ticks_msec() < deadline:
+		await physics_frame
+	_check("last campaign audio voice finishes before fixture disposal", not voice.playing)

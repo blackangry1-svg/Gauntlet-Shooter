@@ -7,7 +7,7 @@ The original maze, keys, gates, treasure, shortcuts and boss exit remain.
 Water, Fire, Air and Aether retain their existing geometry and encounter populations.
 ## Controls
 WASD moves; mouse looks; left click attacks; right click uses a heavy attack.
-E interacts; Space dodges; Q guards with the buckler; F uses a flask; Shift sprints.
+Press E to interact, C or J to jump, Space to dodge, Q to guard, F to heal and Shift to sprint. On a controller, click the right stick to jump.
 1 through 5 select weapons; brackets cycle eligible weapons.
 Tab opens the map and journal; Escape opens settings; F5 saves; F9 shows performance.
 Controller: left stick move/right stick look; A interact; B dodge; X flask; Y heavy; shoulders attack/guard; D-pad cycle; Start menu; Back journal.
@@ -15,7 +15,7 @@ Controller: left stick move/right stick look; A interact; B dodge; X flask; Y he
 Walk the shoreline and collect the starting chest. Compare room to dodge and sidestep.
 Enter the maze and try sharing a hallway with a mixed squad of three.
 Find the key, open the full-width gate, and use the far-side lever to return.
-Under-level enemies pursue through reachable corridors. A much stronger hero makes weaker foes cautious.
+Enemies stronger than your hero can pursue through reachable corridors. A much stronger hero makes weaker foes cautious.
 Return to a marked refuge; enemy pursuit and hostile shots stop in its sanctuary.
 Press E at the refuge to rest and open the stat choices.
 XP levels the hero; Embers still buy weapon and utility upgrades from the smith.
@@ -28,4 +28,4 @@ Test the Earth guardian after trying group combat; note any doorway or passage t
 Escape -> Quality cycles balanced, native, low power. Low power renders60%, caps45FPS and activates at most8 regular enemies; balanced10 and native12. A boss is additional.
 F9 shows actual FPS and active counts. Measured development timings are samples, not an FPS guarantee.
 Please report passage comfort, squad movement, pursuit/refuge behavior and any slowdowns.
-Larger boss chambers, lakes and parkour rooms are the next design pass after this width trial.
+To try the new optional jumping route, follow the Hollow Oak passage to Warden’s Bellcourt. See [the Bellcourt guide](EARTH_BELLCOURT.md).

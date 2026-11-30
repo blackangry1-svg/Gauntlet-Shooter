@@ -124,6 +124,28 @@ func _build_block_wav() -> AudioStreamWAV:
 		
 	return _create_wav(byte_array, sample_rate)
 
+func _build_bell_wav() -> AudioStreamWAV:
+	var sample_rate: int = 8000
+	var frames: int = 9000
+	var pcm := PackedByteArray()
+	pcm.resize(frames * 2)
+	# Inharmonic upper partials decay before the bell's low ringing tone.
+	var hum: float = 0.45
+	var tierce: float = 0.29
+	var crown: float = 0.19
+	var hum_decay: float = exp(-3.7 / sample_rate)
+	var tierce_decay: float = exp(-7.0 / sample_rate)
+	var crown_decay: float = exp(-16.0 / sample_rate)
+	for i in range(frames):
+		var phase: float = TAU * float(i) / sample_rate
+		var tone: float = hum * sin(196.0 * phase) + tierce * sin(467.8 * phase) + crown * sin(718.2 * phase)
+		var edge: float = minf(1.0, minf(float(i) / 24.0, float(frames - 1 - i) / 240.0))
+		pcm.encode_s16(i * 2, roundi(tone * edge * 32767.0))
+		hum *= hum_decay
+		tierce *= tierce_decay
+		crown *= crown_decay
+	return _create_wav(pcm, sample_rate)
+
 func _build_spell_wav() -> AudioStreamWAV:
 	var sample_rate = 22050
 	var duration = 0.50
@@ -178,4 +200,3 @@ func play_sfx_2d(stream: AudioStream, volume_db: float = 0.0) -> AudioStreamPlay
 	player.play()
 	player.finished.connect(func(): player.queue_free())
 	return player
-

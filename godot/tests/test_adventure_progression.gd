@@ -176,6 +176,13 @@ func _test_migration() -> void:
 	_check("locked equipped weapon without attunement is rejected", not reloaded.restore_snapshot(invalid))
 	_write_file(isolated_path, "damaged primary".to_utf8_buffer())
 	_check("schema1 backup recovers with no automatic rewrite", reloaded.load_game() and reloaded.can_equip("staff") and FileAccess.get_file_as_string(isolated_path) == "damaged primary" and FileAccess.get_file_as_bytes(isolated_path + ".bak") == fixture_bytes)
+	reloaded.record_map_cell(2, Vector2i(7, 3))
+	_check("first save after fallback preserves last good backup bytes", reloaded.save_game() and FileAccess.get_file_as_bytes(isolated_path + ".bak") == fixture_bytes)
+	_check("replacement primary reopens with new chart and migrated equipment", reloaded.load_game() and reloaded.map_seen_cells(2).has(Vector2i(7, 3)) and reloaded.can_equip("staff"))
+	var interrupted_path: String = isolated_path + ".interrupted-" + str(Time.get_ticks_usec())
+	_write_file(interrupted_path + ".bak", fixture_bytes)
+	reloaded.save_path = interrupted_path
+	_check("interruption between replacement writes still recovers a missing primary", reloaded.load_game() and reloaded.can_equip("staff") and not FileAccess.file_exists(interrupted_path))
 	var seed: Node = _new_state()
 	var old_fresh: Dictionary = seed.export_snapshot()
 	seed.free()
@@ -209,7 +216,153 @@ func _test_atomic_boss_rewards() -> void:
 	_check("all boss XP remains separate from hero level and currency", state.experience == 1200 and state.hero_level == 1 and state.souls == 700)
 	state.free()
 
+func _test_unreadable_startup() -> void:
+	var original_path: String = isolated_path + ".unreadable-" + str(Time.get_ticks_usec())
+	var original: PackedByteArray = "unrecognized player data".to_utf8_buffer()
+	var backup: PackedByteArray = "unrecognized backup".to_utf8_buffer()
+	_write_file(original_path, original)
+	_write_file(original_path + ".bak", backup)
+	var state: Node = _new_state()
+	state.auto_save_enabled = true
+	state.save_path = original_path
+	state._open_journey()
+	var recovery: String = state.save_path
+	_check("unreadable startup allocates independent recovery slot and explanation", recovery == original_path + ".recovery" and not state.startup_notice.is_empty())
+	state.award_combat_reward(19, 47)
+	var reopened: Node = _new_state()
+	reopened.save_path = original_path
+	reopened._open_journey()
+	_check("next launch automatically resumes recovered journey", reopened.save_path == recovery and reopened.souls == 19 and reopened.experience == 47)
+	_check("both unreadable originals survive all recovery saves byte for byte", FileAccess.get_file_as_bytes(original_path) == original and FileAccess.get_file_as_bytes(original_path + ".bak") == backup)
+	var newer_path := original_path + ".future"
+	_write_file(newer_path, JSON.stringify({"schema": 3, "payload": "future data"}).to_utf8_buffer())
+	_write_file(newer_path + ".bak", FileAccess.get_file_as_bytes(FIXTURE_PATH))
+	reopened.save_path = newer_path
+	var future_hash: String = FileAccess.get_sha256(newer_path)
+	_check("live save refuses an externally replaced newer primary", not reopened.save_game() and FileAccess.get_sha256(newer_path) == future_hash)
+	reopened._open_journey()
+	_check("newer primary is preserved with explicit notice instead of downgrading to older backup", reopened.startup_notice.contains("newer game version") and reopened.save_path == newer_path + ".recovery" and FileAccess.get_file_as_bytes(newer_path + ".bak") == FileAccess.get_file_as_bytes(FIXTURE_PATH))
+	var inaccessible_path := original_path + ".directory"
+	DirAccess.make_dir_recursive_absolute(inaccessible_path)
+	reopened.save_path = inaccessible_path
+	reopened._open_journey()
+	_check("I/O failure preserves slot and tells player to restore access", reopened.save_path == inaccessible_path and reopened.startup_notice.contains("Restore file access") and not reopened.save_game())
+	for slot: int in range(1, 5):
+		var sibling := original_path + ".recovery" + ("-" + str(slot) if slot > 1 else "")
+		_write_file(sibling, original)
+		_write_file(sibling + ".bak", backup)
+	reopened.save_path = original_path
+	reopened._open_journey()
+	_check("startup bounds recovery scan and preserves final occupied slot", reopened.startup_notice.contains("All recovery slots") and not reopened.save_game() and FileAccess.get_file_as_bytes(reopened.save_path) == original)
+	reopened.free()
+	state.free()
+
+func _test_map_persistence() -> void:
+	var state: Node = _new_state()
+	state.save_path = isolated_path + ".discovery"
+	state.auto_save_enabled = true
+	_check("empty chart saved for exploration transaction", state.save_game())
+	var before: String = FileAccess.get_sha256(state.save_path)
+	state.record_map_cell(0, Vector2i(30, 30))
+	state.record_map_cell(0, Vector2i(0, 1))
+	state.record_map_cell(0, Vector2i(31, 1))
+	state.record_map_cell(1, Vector2i(5, 6))
+	state.record_map_cell(-1, Vector2i.ZERO)
+	var chart: Dictionary = state.map_seen_cells(0)
+	_check("explored chart keeps high bits with bounded independent floors", chart.size() == 2 and chart.has(Vector2i(30, 30)) and state.map_seen_cells(1) == {Vector2i(5, 6): true})
+	chart.clear()
+	_check("reading and recording chart do not mutate save or expose live cells", state.map_seen_cells(0).size() == 2 and FileAccess.get_sha256(state.save_path) == before)
+	var snapshot: Dictionary = state.export_snapshot()
+	var invalid: Dictionary = snapshot.duplicate(true)
+	invalid["map_rows"][0][0] = 2147483648
+	_check("oversized row mask rejected atomically", not state.restore_snapshot(invalid) and state.export_snapshot() == snapshot)
+	_check("charted route saved at next explicit milestone", state.save_game())
+	var restored: Node = _new_state()
+	restored.save_path = state.save_path
+	_check("reopened chart matches both floor routes", restored.load_game() and restored.map_seen_cells(0) == state.map_seen_cells(0) and restored.map_seen_cells(1) == state.map_seen_cells(1) and restored.map_seen_cells(4).is_empty())
+	snapshot.erase("map_rows")
+	_check("older snapshots with no chart start with unseen floors", restored.restore_snapshot(snapshot) and restored.map_seen_cells(0).is_empty() and restored.map_seen_cells(1).is_empty())
+	state.free()
+	restored.free()
+
+func _jump_platform(stage: Node, center: Vector3, size: Vector3) -> void:
+	var ground := StaticBody3D.new()
+	var collision := CollisionShape3D.new()
+	var box := BoxShape3D.new()
+	box.size = size
+	collision.shape = box
+	ground.position = center
+	ground.add_child(collision)
+	stage.add_child(ground)
+
+func _test_jump_crossing() -> void:
+	var stage := Node3D.new()
+	root.add_child(stage)
+	current_scene = stage
+	_jump_platform(stage, Vector3(-3, -0.5, 0), Vector3(6, 1, 4))
+	_jump_platform(stage, Vector3(4.6, 0.15, 0), Vector3(6, 1, 4))
+	var state: Node = _new_state()
+	var actor: CharacterBody3D = PlayerScript.new()
+	actor.configure(state)
+	actor.position = Vector3(-0.18, 0.05, 0)
+	stage.add_child(actor)
+	for _tick: int in range(8):
+		await physics_frame
+	_check("jump test hero grounded on departure ledge", actor.is_on_floor())
+	Input.action_press("adventure_right")
+	Input.action_press("adventure_jump")
+	await physics_frame
+	await physics_frame
+	Input.action_release("adventure_jump")
+	var apex: float = 0.0
+	for tick: int in range(44):
+		if tick == 10:
+			Input.action_press("adventure_jump")
+		if tick == 12:
+			Input.action_release("adventure_jump")
+		await physics_frame
+		apex = maxf(apex, actor.position.y)
+	Input.action_release("adventure_right")
+	_check("walk-speed jump clears real 1.6m gap and lands on 0.65m raised ledge", actor.is_on_floor() and absf(actor.position.y - 0.65) < 0.05 and actor.position.x > 2.0)
+	_check("midair jump input cannot double-jump or drain stamina", apex > 0.9 and apex < 1.15 and actor.stamina == actor.max_stamina)
+	actor.set_diving(true)
+	var depth: float = actor.position.y
+	Input.action_press("adventure_jump")
+	await physics_frame
+	await physics_frame
+	Input.action_release("adventure_jump")
+	_check("jump cannot escape dive depth", absf(actor.position.y - depth) < 0.01 and actor.velocity.y == 0.0)
+	actor.set_diving(false)
+	stage.queue_free()
+	await physics_frame
+	await physics_frame
+	current_scene = null
+	state.free()
+
+class RestSaveProbe extends StateScript:
+	var writes := 0
+	func save_game() -> bool:
+		writes += 1
+		return super.save_game()
+
+func _test_refuge_write() -> void:
+	var state := RestSaveProbe.new()
+	state.auto_save_enabled = false
+	state.save_path = isolated_path + ".rest"
+	state.new_game()
+	state.acquire_item("bow")
+	state.arrows = 0
+	state.auto_save_enabled = true
+	_check("rest persists checkpoint and supplies in exactly one write", state.rest_at_refuge(0, Vector2i(1, 1)) and state.writes == 1 and state.arrows == 10)
+	state.save_path = ""
+	_check("rest reports persistence failure while retaining the live checkpoint", not state.rest_at_refuge(0, Vector2i(1, 1)) and not state.last_checkpoint_saved and state.checkpoint_cell == Vector2i(1, 1))
+	state.free()
+
 func _run() -> void:
+	_test_refuge_write()
+	_test_unreadable_startup()
+	_test_map_persistence()
+	await _test_jump_crossing()
 	_test_levels_and_equipment()
 	await _test_player_sync()
 	_test_migration()

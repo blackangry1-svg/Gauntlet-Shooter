@@ -47,6 +47,8 @@ func _run() -> void:
 		await physics_frame
 		await _capture("00_skyline")
 		game.player.camera.rotation.x = 0.0
+	if trial_mode:
+		await _capture_bellcourt()
 	state.award_combat_reward(0, 1100)
 	for attribute: String in ["strength", "strength", "dexterity", "focus"]:
 		check(state.level_up(attribute), "render fixture legitimately earns attribute " + attribute)
@@ -220,3 +222,23 @@ func spec_squad_position() -> Vector3:
 		if not spawn.get("requires_flag", "") == "hidden_guardian_awake":
 			return spawn.get("position", game.player.global_position)
 	return game.player.global_position
+
+func _capture_bellcourt() -> void:
+	var bell: Node3D = game.world.get_feature("warden_bell")
+	var entrance: Vector3 = game.world.cell_to_world(Vector2i(5, 9))
+	game.player.global_position = entrance + Vector3(2.0, 0.1, -2.0)
+	game.player.velocity = Vector3.ZERO
+	var aim := Vector3(bell.global_position.x, game.player.global_position.y, bell.global_position.z)
+	game.player.look_at(aim, Vector3.UP)
+	game.player.camera.rotation.x = 0.065
+	game.hud.notice_time = 0
+	game.hud._update_map()
+	check(game.hud._return_notes().contains("Bellcourt"), "journal records the discovered bell")
+	await physics_frame
+	await physics_frame
+	await _capture("bellcourt")
+	game.hud.journal.visible = true
+	game.hud.timer = 0
+	game.hud._process(0.1)
+	await _capture("field_journal")
+	game.hud.journal.visible = false

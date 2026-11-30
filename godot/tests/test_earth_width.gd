@@ -32,6 +32,10 @@ class TrialState extends Node:
 	func set_checkpoint(index: int, cell: Vector2i) -> void:
 		checkpoint_floor = index
 		checkpoint_cell = cell
+	func rest_at_refuge(index: int, cell: Vector2i) -> bool:
+		set_checkpoint(index, cell)
+		restock_at_checkpoint()
+		return save_game()
 	func restock_at_checkpoint() -> void:
 		restock_calls += 1
 	func save_game() -> bool:

@@ -24,6 +24,9 @@ var quality_button: Button
 var fps_label: Label
 var damage_flash: ColorRect
 var discoveries: Dictionary = {}
+var mapped_flags: Dictionary = {}
+var landmarks_dirty := true
+var bellcourt_announced := false
 var timer: float = 0.0
 var notice_time: float = 0.0
 var last_cell := Vector2i(-99, -99)
@@ -35,6 +38,7 @@ var shop: PanelContainer
 var shop_list: VBoxContainer
 var shop_title: Label
 var save_status: Label
+var _quit_pending: bool = false
 var refuge: PanelContainer
 var refuge_summary: Label
 var refuge_buttons: Dictionary = {}
@@ -44,6 +48,7 @@ func configure(s: Node, w: Node, p: Node, d: Node) -> void:
 	world = w
 	player = p
 	director = d
+	state.progression_changed.connect(_mark_landmarks_dirty)
 	director.boss_status.connect(_boss_status)
 	director.set_quality_budget([8, 10, 12][quality_index])
 	refresh_floor()
@@ -68,7 +73,7 @@ func _ready() -> void:
 	notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var controls := _label(Vector2(22, -23), Vector2(1000, 20), 12, true)
-	controls.text = "WASD / sticks  •  LMB/R1 attack  RMB/△ heavy  Q/L1 guard  Space/○ dodge  E/× use  F/□ heal  1–5 gear  Tab map  Esc pause"
+	controls.text = "WASD / sticks  •  LMB/R1 attack  RMB/△ heavy  Q/L1 guard  Space/○ dodge  C/R3 jump  E/× use  F/□ heal  1–5 gear  Tab map  Esc pause"
 	mini = MapScript.new()
 	mini.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
 	mini.position = Vector2(-226, 18)
@@ -90,8 +95,14 @@ func _ready() -> void:
 	var row := HBoxContainer.new()
 	journal.add_child(row)
 	full_map = MapScript.new()
-	full_map.custom_minimum_size = Vector2(410, 410)
-	row.add_child(full_map)
+	full_map.custom_minimum_size = Vector2(398, 380)
+	var map_column := VBoxContainer.new()
+	row.add_child(map_column)
+	map_column.add_child(full_map)
+	var legend := Label.new()
+	legend.text = "▲ Refuge / lift    ■ Gate / guardian    ◆ Mechanism    ● Find"
+	legend.add_theme_font_size_override("font_size", 13)
+	map_column.add_child(legend)
 	var inventory_scroll := ScrollContainer.new()
 	inventory_scroll.custom_minimum_size = Vector2(370, 410)
 	inventory_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -274,12 +285,13 @@ func refresh_floor() -> void:
 	if world == null:
 		return
 	last_cell = Vector2i(-99, -99)
-	if not discoveries.has(state.current_floor):
-		discoveries[state.current_floor] = {}
+	discoveries[state.current_floor] = state.map_seen_cells(state.current_floor)
+	mapped_flags = state.floor_flags(state.current_floor)
+	landmarks_dirty = false
 	var data: Dictionary = world.get_map_data()
 	mini.map_data = data
 	full_map.map_data = data
-	var spec: Dictionary = world.get_floor_spec(state.current_floor)
+	var spec: Dictionary = world.active_spec
 	title.text = str(state.current_floor + 1) + " / 5  •  " + str(spec.get("name", "Labyrinth"))
 
 func _process(delta: float) -> void:
@@ -303,54 +315,85 @@ func _process(delta: float) -> void:
 		ammo = " • " + str(state.arrows) + " arrows"
 	elif weapon == "staff":
 		ammo = " • " + str(state.staff_charges) + " charges"
-	status.text = "Lv " + str(state.hero_level) + " • XP " + str(state.experience) + "/" + str(state.level_up_cost()) + "  |  " + str(state.weapon_def(weapon).get("name", weapon.capitalize())) + " • Tier " + str(state.tool_level(weapon)) + ammo + "  |  Flasks " + str(player.flasks) + "  |  Embers " + str(state.souls)
+	status.text = "Lv " + str(state.hero_level) + " • " + _xp_progress() + "  |  " + str(state.weapon_def(weapon).get("name", weapon.capitalize())) + " • Tier " + str(state.tool_level(weapon)) + ammo + "  |  Flasks " + str(player.flasks) + "  |  Embers " + str(state.souls)
 	objective.text = _objective()
 	prompt.text = str(player.get_interaction_prompt())
 	_update_map()
-	var count: int = director.active_enemy_count()
 	fps_label.visible = show_fps
-	fps_label.text = str(Engine.get_frames_per_second()) + " FPS  •  CPU " + str(snappedf(Performance.get_monitor(Performance.TIME_PROCESS) * 1000, 0.1)) + " ms\n" + str(count) + " active enemies  •  " + str(director.projectile_count()) + " projectiles"
+	if show_fps:
+		var count: int = director.active_enemy_count()
+		fps_label.text = str(Engine.get_frames_per_second()) + " FPS  •  CPU " + str(snappedf(Performance.get_monitor(Performance.TIME_PROCESS) * 1000, 0.1)) + " ms\n" + str(count) + " active enemies  •  " + str(director.projectile_count()) + " projectiles"
 	if journal.visible:
-		var text := "HERO LEVEL " + str(state.hero_level) + "  •  XP " + str(state.experience) + "/" + str(state.level_up_cost()) + "\nSTR " + str(state.attribute_value("strength")) + "  DEX " + str(state.attribute_value("dexterity")) + "  FOCUS " + str(state.attribute_value("focus")) + "\nRest at a refuge to raise one attribute.\n\nARSENAL & RELICS\n\n"
+		var text := "HERO LEVEL " + str(state.hero_level) + "  •  " + _xp_progress() + "\nSTR " + str(state.attribute_value("strength")) + "  DEX " + str(state.attribute_value("dexterity")) + "  FOCUS " + str(state.attribute_value("focus")) + "\nRest at a refuge to raise one attribute.\n\nARSENAL & RELICS\n\n"
 		for id in ["driftwood", "sword", "bow", "staff", "spear"]:
-			text += (id.capitalize() + " • Tier " + str(state.tool_level(id)) + (" • Ready" if state.can_equip(id) else " • Stat locked") if state.has_item(id) else "Unfound weapon") + "\n"
 			if state.has_item(id):
+				text += id.capitalize() + " • Tier " + str(state.tool_level(id)) + (" • Ready" if state.can_equip(id) else " • Stat locked") + "\n"
 				text += _requirement_text(id) + "\n"
 		text += "\nUTILITIES\n"
 		for id in ["buckler", "tide_charm", "ember_sigil", "gale_mantle", "aether_sight", "sun_seal", "moon_seal"]:
 			if state.has_item(id):
 				var tier_text: String = " • Tier " + str(state.tool_level(id)) if id in ["buckler", "tide_charm", "ember_sigil", "gale_mantle", "aether_sight"] else ""
 				text += id.replace("_", " ").capitalize() + tier_text + "\n"
-		inventory.text = text + "\n" + _objective() + "\n\nVisited passages are mapped; secret branches still need exploration."
+		inventory.text = _return_notes() + text + "\n" + _objective()
 
 func map_reveal_radius() -> int:
 	if not state.has_item("aether_sight"):
 		return 2
 	return 2 + state.tool_level("aether_sight")
 
+func _mark_landmarks_dirty() -> void:
+	landmarks_dirty = true
+
 func _update_map() -> void:
+	var floor_index: int = state.current_floor
 	var radius: int = map_reveal_radius()
 	var cell: Vector2i = world.world_to_cell(player.global_position)
-	var seen: Dictionary = discoveries.get(state.current_floor, {})
+	var seen: Dictionary = discoveries.get(floor_index, {})
+	var refresh_tiles := last_cell == Vector2i(-99, -99)
+	if landmarks_dirty:
+		var flags: Dictionary = state.floor_flags(floor_index)
+		if flags != mapped_flags:
+			mapped_flags = flags
+			mini.map_data = world.get_map_data()
+			full_map.map_data = mini.map_data
+			refresh_tiles = true
+		landmarks_dirty = false
 	if cell != last_cell or radius != last_reveal_radius:
-		for y in range(-radius, radius + 1):
-			for x in range(-radius, radius + 1):
-				seen[cell + Vector2i(x, y)] = true
-		discoveries[state.current_floor] = seen
+		if floor_index == 0 and not bellcourt_announced and cell.distance_squared_to(world.BELLCOURT_DAIS) <= 2:
+			bellcourt_announced = true
+			show_message("Warden’s Bellcourt")
+		var extent: int = mini.map_data.get("size", 0)
+		for y in range(maxi(0, cell.y - radius), clampi(cell.y + radius + 1, 0, extent)):
+			for x in range(maxi(0, cell.x - radius), clampi(cell.x + radius + 1, 0, extent)):
+				var tile := Vector2i(x, y)
+				if not seen.has(tile):
+					seen[tile] = true
+					state.record_map_cell(floor_index, tile)
+					refresh_tiles = true
+		discoveries[floor_index] = seen
 		last_cell = cell
 		last_reveal_radius = radius
-		var data: Dictionary = world.get_map_data()
-		mini.map_data = data
-		full_map.map_data = data
-	mini.seen = seen
-	full_map.seen = seen
-	mini.player_cell = cell
-	full_map.player_cell = cell
-	mini.heading = player.rotation.y
-	full_map.heading = player.rotation.y
-	mini.queue_redraw()
-	if journal.visible:
-		full_map.queue_redraw()
+	for chart in [mini, full_map]:
+		if refresh_tiles:
+			chart.seen = seen
+			chart.queue_redraw()
+		chart.place_hero(cell, player.rotation.y)
+
+func _return_notes() -> String:
+	var notes := PackedStringArray()
+	for marker: Dictionary in full_map.map_data.get("markers", []):
+		if marker.get("done") or not full_map.seen.has(marker["cell"]):
+			continue
+		match marker["kind"]:
+			"warden_bell":
+				notes.append("Bellcourt • Climb the stones and ring the bell.")
+			"secret_staff", "secret_spear":
+				var weapon := "staff" if marker["kind"] == "secret_staff" else "spear"
+				var clue := "Remember this seal."
+				if state.has_item("aether_sight") and state.can_equip(weapon):
+					clue = "Return with your " + weapon + "."
+				notes.append(str(marker["name"]) + " • " + clue)
+	return "" if notes.is_empty() else "PLACES TO REVISIT\n" + "\n".join(notes) + "\n\n"
 
 func _objective() -> String:
 	var floor: int = state.current_floor
@@ -386,15 +429,19 @@ func _boss_status(name_value: String, hp: float, maximum: float) -> void:
 	boss_name.visible = boss_health.visible
 
 func _save_journey() -> bool:
+	_update_map()
 	var saved: bool = state.save_game()
 	var result: String = "Journey saved." if saved else "Save failed. Your journey is still open; please retry."
-	save_status.text = result
+	save_status.text = result if state.startup_notice.is_empty() else result + "\n" + state.startup_notice
 	show_message(result)
 	return saved
 
 func _save_and_quit() -> void:
-	if _save_journey():
-		get_tree().quit()
+	if _quit_pending or not _save_journey():
+		return
+	_quit_pending = true
+	await state.finish_audio_for_exit()
+	get_tree().quit()
 
 func show_merchant() -> void:
 	refuge.visible = false
@@ -452,8 +499,14 @@ func _close_refuge() -> void:
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
+func _xp_progress() -> String:
+	var cost: int = state.level_up_cost()
+	return "Maximum level" if cost == 0 else "XP %d/%d" % [state.experience, cost]
+
 func _refresh_refuge() -> void:
-	refuge_summary.text = "REFUGE • LEVEL " + str(state.hero_level) + "\nXP " + str(state.experience) + " / " + str(state.level_up_cost()) + " to level\nStrength " + str(state.attribute_value("strength")) + " • Dexterity " + str(state.attribute_value("dexterity")) + " • Focus " + str(state.attribute_value("focus")) + "\n\nChoose one attribute per level. Weapons and relics stay with you."
+	refuge_summary.text = "REFUGE • LEVEL " + str(state.hero_level) + "\n" + _xp_progress() + "\nStrength " + str(state.attribute_value("strength")) + " • Dexterity " + str(state.attribute_value("dexterity")) + " • Focus " + str(state.attribute_value("focus")) + "\n\nChoose one attribute per level. Weapons and relics stay with you."
+	if not state.last_checkpoint_saved:
+		refuge_summary.text = "Save failed. Keep this journey open and retry with F5.\n" + refuge_summary.text
 	for attribute: String in refuge_buttons:
 		var button: Button = refuge_buttons[attribute]
 		button.text = "Raise " + attribute.capitalize() + " to " + str(state.attribute_value(attribute) + 1)

@@ -33,7 +33,8 @@ for name, command, timeout in steps:
     start = time.monotonic()
     log_path = output_dir / (name + ".log")
     try:
-        result = subprocess.run([engine, *command, "--log-file", str(output_dir / (name + "_engine.log"))],
+        isolated_save = output_dir / (name + "_adventure.json")
+        result = subprocess.run([engine, *command, "--log-file", str(output_dir / (name + "_engine.log")), "--", "--adventure-save=" + str(isolated_save)],
                                 text=True, capture_output=True, timeout=timeout)
         output = result.stdout + result.stderr
         engine_errors = re.findall(r"(?m)^(?:SCRIPT ERROR|ERROR):.*$", output)

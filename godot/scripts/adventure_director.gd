@@ -32,6 +32,7 @@ var _separation_pairs: int = 0
 var _cap_denied: int = 0
 var _regular_peak: int = 0
 var _rewarded_actors: Dictionary = {}
+var _last_goal_position := Vector3.INF
 var _flow_goal_cell: Vector2i = Vector2i(-999, -999)
 var _think_timer: float = 0.0
 var _flow_age: float = 1.0
@@ -70,7 +71,7 @@ func is_player_protected() -> bool:
 func hero_combat_rating() -> int:
 	return int(state.get_combat_rating()) if state.has_method("get_combat_rating") else 1
 
-func load_floor(index: int) -> void:
+func load_floor(index: int, spec: Dictionary = {}) -> void:
 	for child in get_children():
 		child.queue_free()
 	for projectile in get_tree().get_nodes_in_group("adventure_projectile"):
@@ -81,13 +82,18 @@ func load_floor(index: int) -> void:
 	_earth_trial = current_floor == 0 and world.has_method("get_floor_metrics") and float(world.get_floor_metrics(0).get("cell_size", 3.0)) >= 8.0
 	_refuge_active = false
 	_regular_peak = 0
+	_cap_denied = 0
+	_separation_pairs = 0
+	_ai_usec = 0
+	_ai_max_usec = 0
 	_rewarded_actors.clear()
 	_flow.clear()
 	_target_cell = Vector2i(-999, -999)
 	_flow_age = 1.0
 	_flow_revision = -1
 	_think_timer = 0.0
-	var spec: Dictionary = world.get_floor_spec(current_floor)
+	if spec.is_empty():
+		spec = world.get_floor_spec(current_floor)
 	var spawns: Array = spec.get("enemy_spawns", [])
 	for i in range(mini(MAX_EARTH_POPULATION if _earth_trial else MAX_REGULAR, spawns.size())):
 		var entry: Variant = spawns[i]
@@ -133,11 +139,7 @@ func _physics_process(delta: float) -> void:
 		return
 	_think_timer = fmod(_think_timer, 0.1)
 	_ai_ticks += 1
-	var player_cell: Vector2i = world.world_to_cell(player.global_position)
-	var snapshot: Dictionary = world.get_navigation_data() if world.has_method("get_navigation_data") else {}
-	var revision: int = int(snapshot.get("revision", -1))
-	if player_cell != _target_cell or (not snapshot.is_empty() and revision != _flow_revision) or (snapshot.is_empty() and _flow_age >= 0.5):
-		_build_flow(player_cell, snapshot)
+	_refresh_navigation()
 	if _earth_trial:
 		var ai_started: int = Time.get_ticks_usec()
 		_update_earth_encounters()
@@ -161,6 +163,25 @@ func _physics_process(delta: float) -> void:
 		boss.think(0.1)
 		boss_status.emit(str(boss.profile.get("name", "Guardian")), boss.hp, boss.max_hp)
 
+func _refresh_navigation() -> void:
+	var position_value: Vector3 = player.global_position
+	var cell: Vector2i = world.world_to_cell(position_value)
+	var snapshot: Dictionary = {}
+	var rebuild: bool = cell != _target_cell
+	if world.has_method("get_navigation_revision"):
+		rebuild = rebuild or world.get_navigation_revision() != _flow_revision
+	elif world.has_method("get_navigation_data"):
+		snapshot = world.get_navigation_data()
+		rebuild = rebuild or int(snapshot.get("revision", -1)) != _flow_revision or (snapshot.is_empty() and _flow_age >= 0.5)
+	else:
+		rebuild = rebuild or _flow_age >= 0.5
+	if not rebuild and _earth_trial and _flow_goal_cell != cell and position_value != _last_goal_position:
+		# Two sides of a closed gate can share a logical cell.
+		_last_goal_position = position_value
+		rebuild = _resolve_flow_goal(cell) != _flow_goal_cell
+	if rebuild:
+		_build_flow(cell, snapshot)
+
 func _build_flow(target: Vector2i, supplied_snapshot: Dictionary = {}) -> void:
 	var started: int = Time.get_ticks_usec()
 	var snapshot: Dictionary = supplied_snapshot
@@ -172,6 +193,7 @@ func _build_flow(target: Vector2i, supplied_snapshot: Dictionary = {}) -> void:
 	_nav_size = int(snapshot.get("size", 31)) if _using_snapshot else int(world.get_map_data().get("size", 31))
 	_flow_revision = int(snapshot.get("revision", -1))
 	_target_cell = target
+	_last_goal_position = player.global_position
 	_flow_age = 0.0
 	_flow.clear()
 	_flow_goal_cell = _resolve_flow_goal(target) if _earth_trial else target
@@ -356,7 +378,7 @@ func alert_from_damage(actor: Node) -> void:
 		return
 	actor.alerted = true
 	actor.pursuing = actor.is_boss or int(actor.profile.get("combat_level", 1)) > hero_combat_rating()
-	_update_earth_encounters()
+	# Squad hearing and scheduling are batched on the next AI tick.
 
 func _clear_refuge() -> void:
 	for actor in enemies:
@@ -366,6 +388,7 @@ func _clear_refuge() -> void:
 	if is_instance_valid(boss) and boss.hp > 0.0:
 		boss.clear_hostile_intent()
 		boss.set_awake(false)
+		boss_status.emit("", 0.0, 0.0)
 	for shot in get_tree().get_nodes_in_group("adventure_hostile_projectile"):
 		shot.queue_free()
 	_separation_pairs = 0
@@ -373,10 +396,11 @@ func _clear_refuge() -> void:
 
 func _update_earth_encounters() -> void:
 	if is_player_protected() and not stress_awake:
+		if not _refuge_active:
+			_clear_refuge()
 		_refuge_active = true
-		_clear_refuge()
 		return
-	_refuge_active = is_player_protected()
+	_refuge_active = false
 	var rating: int = hero_combat_rating()
 	var candidates: Array = []
 	var alerts: Array = []

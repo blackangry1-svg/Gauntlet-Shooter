@@ -36,10 +36,15 @@ var experience: int = 0
 var hero_attributes: Dictionary = {"strength": 5, "dexterity": 5, "focus": 5}
 var _legacy_attunement: Dictionary = {}
 var save_path: String = "user:/" + "/adventure_v1.json"
+const MAX_RECOVERY_SLOTS: int = 4
+var startup_notice: String = ""
+var last_checkpoint_saved := true
+var _save_read_only: bool = false
 var auto_save_enabled: bool = true
 var _items: Dictionary = {"driftwood": true}
 var _levels: Dictionary = {"driftwood": 1}
 var _floors: Array = [{}, {}, {}, {}, {}]
+var _map_rows: Array = [[], [], [], [], []]
 var _cues: Dictionary = {}
 var _cue_player: AudioStreamPlayer
 
@@ -48,8 +53,31 @@ func _ready() -> void:
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--adventure-save="):
 			save_path = argument.trim_prefix("--adventure-save=")
-	if not load_game():
-		new_game()
+	_open_journey()
+
+func _open_journey() -> void:
+	var original_path: String = save_path
+	var reason: String = "The previous save could not be read."
+	startup_notice = ""
+	_save_read_only = false
+	for recovery_index: int in range(MAX_RECOVERY_SLOTS + 1):
+		if recovery_index > 0:
+			save_path = original_path + ".recovery" + ("-" + str(recovery_index) if recovery_index > 1 else "")
+			startup_notice = reason + " Original files preserved. Using " + save_path.get_file() + "."
+		var diagnostic: Dictionary = {}
+		if load_game(diagnostic):
+			return
+		if diagnostic.has("io_error"):
+			_save_read_only = true
+			startup_notice = "Cannot access " + save_path.get_file() + ". Restore file access and relaunch to save."
+			return
+		if diagnostic.has("newer_schema"):
+			reason = "Your save belongs to a newer game version."
+		elif not FileAccess.file_exists(save_path) and not FileAccess.file_exists(save_path + ".bak"):
+			new_game()
+			return
+	_save_read_only = true
+	startup_notice = "All recovery slots contain unreadable saves. Your original files are preserved. Restore a valid save and relaunch."
 
 func new_game() -> void:
 	current_floor = 0
@@ -66,6 +94,7 @@ func new_game() -> void:
 	_items = {"driftwood": true}
 	_levels = {"driftwood": 1}
 	_floors = [{}, {}, {}, {}, {}]
+	_map_rows = [[], [], [], [], []]
 	_changed(true)
 	floor_changed.emit(current_floor)
 
@@ -133,11 +162,14 @@ func add_ammo(weapon: String, amount: int) -> void:
 	_changed(true)
 
 func restock_at_checkpoint() -> void:
+	_refill_ammo()
+	_changed(true)
+
+func _refill_ammo() -> void:
 	if has_item("bow"):
 		arrows = maxi(arrows, 10)
 	if has_item("staff"):
 		staff_charges = maxi(staff_charges, 4)
-	_changed(true)
 
 func tool_level(id: String) -> int:
 	if not has_item(id):
@@ -270,11 +302,24 @@ func change_floor(floor: int) -> bool:
 	return true
 
 func set_checkpoint(floor: int, cell: Vector2i) -> void:
+	if _place_checkpoint(floor, cell):
+		_changed(false)
+
+func _place_checkpoint(floor: int, cell: Vector2i) -> bool:
 	if not can_travel_to(floor) or cell.x < 0 or cell.y < 0 or cell.x >= 31 or cell.y >= 31:
-		return
+		return false
 	checkpoint_floor = floor
 	checkpoint_cell = cell
-	_changed(false)
+	return true
+
+func rest_at_refuge(floor: int, cell: Vector2i) -> bool:
+	last_checkpoint_saved = false
+	if _place_checkpoint(floor, cell):
+		_refill_ammo()
+		last_checkpoint_saved = save_game()
+		inventory_changed.emit()
+		progression_changed.emit()
+	return last_checkpoint_saved
 
 func defeat_boss(floor: int) -> void:
 	if floor < 0 or floor >= 5 or has_flag(floor, "boss_defeated"):
@@ -291,8 +336,31 @@ func defeat_boss(floor: int) -> void:
 	_changed(true)
 	message.emit("Guardian defeated. The tower remembers your victory.")
 
+func record_map_cell(floor_index: int, cell: Vector2i) -> void:
+	if floor_index < 0 or floor_index >= _map_rows.size() or not Rect2i(0, 0, 31, 31).has_point(cell):
+		return
+	var rows: Array = _map_rows[floor_index]
+	if rows.is_empty():
+		rows.resize(31)
+		rows.fill(0)
+	rows[cell.y] = int(rows[cell.y]) | (1 << cell.x)
+
+func map_seen_cells(floor_index: int) -> Dictionary:
+	var cells: Dictionary = {}
+	if floor_index < 0 or floor_index >= _map_rows.size():
+		return cells
+	var rows: Array = _map_rows[floor_index]
+	for y: int in range(rows.size()):
+		var bits: int = int(rows[y])
+		if bits == 0:
+			continue
+		for x: int in range(31):
+			if bits & (1 << x):
+				cells[Vector2i(x, y)] = true
+	return cells
+
 func export_snapshot() -> Dictionary:
-	return {"schema_version": SCHEMA_VERSION, "current_floor": current_floor, "checkpoint_floor": checkpoint_floor, "checkpoint_cell": [checkpoint_cell.x, checkpoint_cell.y], "equipped_weapon": equipped_weapon, "arrows": arrows, "staff_charges": staff_charges, "souls": souls, "hero_level": hero_level, "experience": experience, "hero_attributes": hero_attributes.duplicate(true), "legacy_attunement": _legacy_attunement.duplicate(true), "items": _items.duplicate(true), "levels": _levels.duplicate(true), "floors": _floors.duplicate(true)}
+	return {"schema_version": SCHEMA_VERSION, "current_floor": current_floor, "checkpoint_floor": checkpoint_floor, "checkpoint_cell": [checkpoint_cell.x, checkpoint_cell.y], "equipped_weapon": equipped_weapon, "arrows": arrows, "staff_charges": staff_charges, "souls": souls, "hero_level": hero_level, "experience": experience, "hero_attributes": hero_attributes.duplicate(true), "legacy_attunement": _legacy_attunement.duplicate(true), "items": _items.duplicate(true), "levels": _levels.duplicate(true), "floors": _floors.duplicate(true), "map_rows": _map_rows.duplicate(true)}
 
 func _valid_integer(value: Variant, low: int, high: int) -> bool:
 	return (value is int or value is float) and is_finite(float(value)) and float(value) == float(int(value)) and int(value) >= low and int(value) <= high
@@ -339,6 +407,18 @@ func _normalize_snapshot(data: Dictionary) -> Dictionary:
 	if (int(data["arrows"]) > 0 and not bool(items.get("bow", false))) or (int(data["staff_charges"]) > 0 and not bool(items.get("staff", false))):
 		return {}
 	var normalized: Dictionary = data.duplicate(true)
+	var map_rows: Variant = data.get("map_rows", [[], [], [], [], []])
+	if not map_rows is Array or map_rows.size() != 5:
+		return {}
+	normalized["map_rows"] = [[], [], [], [], []]
+	for floor_index: int in range(5):
+		var rows: Variant = map_rows[floor_index]
+		if not rows is Array or (not rows.is_empty() and rows.size() != 31):
+			return {}
+		for mask: Variant in rows:
+			if not _valid_integer(mask, 0, 2147483647):
+				return {}
+			normalized["map_rows"][floor_index].append(int(mask))
 	normalized["schema_version"] = SCHEMA_VERSION
 	for field: String in ["current_floor", "checkpoint_floor", "arrows", "staff_charges", "souls"]:
 		normalized[field] = int(data[field])
@@ -388,6 +468,10 @@ func restore_snapshot(data: Dictionary) -> bool:
 	var valid: Dictionary = _normalize_snapshot(data)
 	if valid.is_empty():
 		return false
+	_apply_normalized_snapshot(valid)
+	return true
+
+func _apply_normalized_snapshot(valid: Dictionary) -> void:
 	current_floor = int(valid["current_floor"])
 	checkpoint_floor = int(valid["checkpoint_floor"])
 	var cell: Array = valid["checkpoint_cell"]
@@ -402,18 +486,32 @@ func restore_snapshot(data: Dictionary) -> bool:
 	_legacy_attunement = valid["legacy_attunement"].duplicate(true)
 	_items = valid["items"].duplicate(true)
 	_levels = valid["levels"].duplicate(true)
-	_floors = valid["floors"].duplicate(true)
+	_floors = valid["floors"]
+	_map_rows = valid["map_rows"]
 	inventory_changed.emit()
 	progression_changed.emit()
-	return true
 
-func _decode_save(path: String) -> Dictionary:
-	if not FileAccess.file_exists(path):
+func _decode_save(path: String, diagnostic: Dictionary = {}) -> Dictionary:
+	var file := FileAccess.open(path, FileAccess.READ)
+	if file == null:
+		var open_error := FileAccess.get_open_error()
+		if open_error != ERR_FILE_NOT_FOUND or DirAccess.dir_exists_absolute(path):
+			diagnostic["io_error"] = open_error
+		return {}
+	var size: int = file.get_length()
+	var bytes := file.get_buffer(size)
+	var read_error := file.get_error()
+	file.close()
+	if bytes.size() != size or (read_error != OK and read_error != ERR_FILE_EOF):
+		diagnostic["io_error"] = read_error
 		return {}
 	var decoder: JSON = JSON.new()
-	if decoder.parse(FileAccess.get_file_as_string(path)) != OK:
+	if decoder.parse(bytes.get_string_from_utf8()) != OK:
 		return {}
 	var parsed: Variant = decoder.data
+	if parsed is Dictionary and _valid_integer(parsed.get("schema"), SCHEMA_VERSION + 1, 2147483647):
+		diagnostic["newer_schema"] = int(parsed["schema"])
+		return {}
 	if not parsed is Dictionary or not _valid_integer(parsed.get("schema"), 1, SCHEMA_VERSION) or not parsed.get("payload") is String:
 		return {}
 	var payload: String = parsed["payload"]
@@ -427,7 +525,7 @@ func _decode_save(path: String) -> Dictionary:
 	return _normalize_snapshot(data)
 
 func save_game() -> bool:
-	if save_path.is_empty():
+	if _save_read_only or save_path.is_empty():
 		return false
 	var absolute_path: String = ProjectSettings.globalize_path(save_path)
 	if DirAccess.make_dir_recursive_absolute(absolute_path.get_base_dir()) != OK:
@@ -448,7 +546,12 @@ func save_game() -> bool:
 		return false
 	var rotated: bool = false
 	if FileAccess.file_exists(absolute_path):
-		if not _decode_save(absolute_path).is_empty():
+		var diagnostic: Dictionary = {}
+		var previous: Dictionary = _decode_save(absolute_path, diagnostic)
+		if not diagnostic.is_empty():
+			DirAccess.remove_absolute(temporary)
+			return false
+		if not previous.is_empty():
 			if FileAccess.file_exists(backup) and DirAccess.remove_absolute(backup) != OK:
 				DirAccess.remove_absolute(temporary)
 				return false
@@ -466,10 +569,14 @@ func save_game() -> bool:
 		return false
 	return true
 
-func load_game() -> bool:
+func load_game(diagnostic: Dictionary = {}) -> bool:
+	diagnostic.clear()
 	for candidate: String in [save_path, save_path + ".bak"]:
-		var data: Dictionary = _decode_save(candidate)
-		if not data.is_empty() and restore_snapshot(data):
+		var data: Dictionary = _decode_save(candidate, diagnostic)
+		if diagnostic.has("io_error") or diagnostic.has("newer_schema"):
+			return false
+		if not data.is_empty():
+			_apply_normalized_snapshot(data)
 			if candidate.ends_with(".bak"):
 				message.emit("Recovered adventure progress from the backup save.")
 			return true
@@ -494,9 +601,44 @@ func _setup_audio() -> void:
 	add_child(_cue_player)
 
 func play_cue(id: String) -> void:
-	if _cue_player == null or not is_inside_tree() or not _cues.has(id):
+	if _cue_player == null or not is_inside_tree():
+		return
+	if id == "bell":
+		_ring_bell()
+		return
+	if not _cues.has(id):
 		return
 	_cue_player.stream = _cues[id]
 	_cue_player.volume_db = -15.0 if id in ["pickup", "spell"] else -12.0
 	_cue_player.pitch_scale = 1.45 if id == "pickup" else 1.0
 	_cue_player.play()
+
+func _ring_bell() -> void:
+	if not _cues.has("bell"):
+		var synth: Node = AudioSynthScript.new()
+		_cues["bell"] = synth._build_bell_wav()
+		synth.free()
+	var resonance := AudioStreamPlayer.new()
+	resonance.name = "BellcourtResonance"
+	resonance.stream = _cues["bell"]
+	resonance.volume_db = -10.0
+	add_child(resonance)
+	resonance.finished.connect(resonance.queue_free, CONNECT_ONE_SHOT)
+	resonance.play()
+
+func finish_audio_for_exit() -> void:
+	var voices: Array[AudioStreamPlayer] = []
+	for child in get_children():
+		if child is AudioStreamPlayer and child.has_stream_playback():
+			var voice: AudioStreamPlayer = child
+			# The pause menu suspends these voices. Finish the tail so the mixer releases playback.
+			voice.process_mode = Node.PROCESS_MODE_ALWAYS
+			voice.stream_paused = false
+			voice.seek(maxf(0.0, voice.stream.get_length() - 0.03))
+			voices.append(voice)
+	var deadline: int = Time.get_ticks_msec() + 350
+	while not voices.is_empty() and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+		for i in range(voices.size() - 1, -1, -1):
+			if not is_instance_valid(voices[i]) or not voices[i].playing:
+				voices.remove_at(i)

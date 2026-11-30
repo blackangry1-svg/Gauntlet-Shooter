@@ -48,6 +48,10 @@ func _ready() -> void:
 	state.floor_changed.connect(_request_floor)
 	player.died.connect(_on_died)
 	_load_floor(state.current_floor)
+	if not state.startup_notice.is_empty():
+		hud.show_message(state.startup_notice)
+		hud.notice_time = 12.0
+		hud.save_status.text = state.startup_notice
 
 func _setup_environment() -> void:
 	var holder := WorldEnvironment.new()
@@ -103,14 +107,14 @@ func _on_floor_built(index: int) -> void:
 		if world.is_walkable(cell + direction):
 			player.rotation.y = atan2(-float(direction.x), -float(direction.y))
 			break
-	var spec: Dictionary = world.get_floor_spec(index)
+	var spec: Dictionary = world.active_spec
 	var color: Color = spec.get("color", Color(0.25, 0.35, 0.3))
 	environment.background_mode = Environment.BG_SKY if index == 0 else Environment.BG_COLOR
 	environment.fog_density = 0.0035 if index == 0 else 0.016
 	environment.fog_sky_affect = 0.0 if index == 0 else 1.0
 	environment.background_color = color.darkened(0.55)
 	environment.fog_light_color = color.lightened(0.2)
-	director.load_floor(index)
+	director.load_floor(index, spec)
 	hud.show_message("Entered " + str(spec.get("name", "the labyrinth")) + ". Find the local key and a return route.")
 	hud.refresh_floor()
 
@@ -129,7 +133,7 @@ func _on_died() -> void:
 	player.checkpoint_respawn(world.cell_to_world(state.checkpoint_cell) + Vector3(0, 0.08, 0))
 	player.camera.environment = null
 	if not changed_floor:
-		director.load_floor(state.current_floor)
+		director.load_floor(state.current_floor, world.active_spec)
 	state.save_game()
 
 func quality(scale: float) -> void:

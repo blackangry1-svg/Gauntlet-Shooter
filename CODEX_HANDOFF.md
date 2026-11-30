@@ -21,6 +21,8 @@ The shared enemy path field uses topology revisions. Idle actors use cached navi
 
 Godot 4.7.2 passed all 836 checks across nine suites and 61 scripted rendered checks across the two lake presets and the five-floor tour. The focused Water fixture verifies the 15-cell basin against the chart, lakebed at 6 metres, 36.6 metres of input-driven swimming, 236 collision-swept legs, and a west-bank route of 86 legs before the winch and 70 after it. It reloads both the new shortcut and an older Water save. The campaign fixture also exercises dry respawn from a flooded checkpoint.
 
+A fresh extracted project initially failed to load its classes without a Godot import. The Windows launcher now imports game assets on the first launch. A clean extraction passed startup through PlayWaterLake.cmd, and a second launch reused the cache.
+
 The Water trial launched twice against an isolated path. It started at the Water entrance with the Tide Charm and resumed with a byte-identical save. All four pre-existing local campaign and Earth save/backup hashes matched after validation.
 
 At the east landing, the Intel Core i5-1035G1 and Intel UHD ran a 1280 by 720 window with eight active regular enemies and twelve scripted hostile shots. Balanced (75% render scale, 60 FPS cap) recorded 16.7 ms median and 19.2 ms at the 95th percentile. Low Power (60%, 45 FPS cap) recorded 22.2 ms and 25.0 ms. Each measurement covers 240 frames after 120 warm-up frames. The lake uses a single opaque water surface, static cave geometry and the existing enemy budget. The original aqueduct JPEGs are intact. Their Godot import settings now generate mipmaps for distant stone. Controller feel and sustained performance remain playtest questions.

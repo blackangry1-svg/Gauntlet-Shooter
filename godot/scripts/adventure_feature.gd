@@ -1,6 +1,7 @@
 class_name AdventureFeature
 extends StaticBody3D
 
+const Relics = preload("res:/" + "/scripts/relic_fittings.gd")
 const LakeFittings = preload("res:/" + "/scripts/lake_fittings.gd")
 
 const FireBridge = preload("res:/" + "/scripts/fire_bridge.gd")
@@ -28,6 +29,14 @@ func configure(owner_world: Node, definition: Dictionary) -> void:
 	var size: Vector3 = Vector3(0.65, 0.8, 0.65)
 	if kind in ["gate", "shortcut", "wind_gate", "arcane_gate", "dive_hatch"]:
 		size = Vector3(2.9, 2.7, 0.36)
+	elif kind in ["chest", "loot"]:
+		size = Vector3(1.22,1.0,0.86)
+	elif kind == "key":
+		size = Vector3(0.8,1.24,0.8)
+	elif kind in ["checkpoint","lever","merchant","lift_down","lift_up","exit"]:
+		size = Vector3(0.86,1.44,0.86)
+	elif kind in ["secret_staff","secret_spear"]:
+		size = Vector3(1.2,1.75,0.65)
 	elif kind == "bridge":
 		size = Vector3(2.9, 1.8, 0.32)
 	elif kind == "dive_station":
@@ -56,14 +65,6 @@ func configure(owner_world: Node, definition: Dictionary) -> void:
 	var mesh: BoxMesh = BoxMesh.new()
 	mesh.size = size
 	visual.mesh = mesh
-	if kind == "warden_bell":
-		var bell := CylinderMesh.new()
-		bell.top_radius = 0.21
-		bell.bottom_radius = 0.49
-		bell.height = 0.85
-		bell.radial_segments = 12
-		bell.rings = 0
-		visual.mesh = bell
 	if kind == "return_bubble":
 		var bubble: SphereMesh = SphereMesh.new()
 		bubble.radius = 0.13
@@ -78,6 +79,14 @@ func configure(owner_world: Node, definition: Dictionary) -> void:
 	visual.material_override = material
 	visual.visibility_range_end = 38.0
 	add_child(visual)
+	if kind in Relics.TYPES:
+		visual.mesh = Relics.model(kind)
+		visual.material_override = null
+		visual.visibility_range_end = 0.0 if kind in ["gate","shortcut","arcane_gate"] else 80.0
+		if kind == "key":
+			visual.position.y = 0.33
+			visual.scale = Vector3.ONE * 1.29
+	set_process(kind in ["key", "lost_page"])
 	if kind in ["dive_station", "lake_winch", "water_key"]:
 		visual.mesh = LakeFittings.model(kind)
 		visual.material_override = null
@@ -109,13 +118,18 @@ func configure(owner_world: Node, definition: Dictionary) -> void:
 	label.text = str(data.get("label", kind.replace("_", " ").capitalize()))
 	label.position.y = size.y * 0.5 + 0.2
 	label.font_size = 28
-	label.pixel_size = 0.0015
+	label.pixel_size = 0.0022
+	label.modulate = Color("fff1c4")
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = false
-	label.visibility_range_begin = 2.5
-	label.visibility_range_end = 8.0
+	label.visibility_range_begin = 3.2
+	label.visibility_range_end = 10.5
 	add_child(label)
 	refresh()
+
+func _process(delta: float) -> void:
+	if visual.visible:
+		visual.rotate_y(delta * 1.14)
 
 func _within_reach(player: Node) -> bool:
 	var eye: Vector3 = player.global_position + Vector3.UP * 1.52
@@ -210,8 +224,8 @@ func prompt() -> String:
 		"secret_spear": return "Strike the grate mechanism with the spear" if state.has_item("aether_sight") else "Ancient grate ward: Aether Sight reveals its seal"
 		"merchant": return "Free the imprisoned smith" if not state.has_flag(world.current_floor, "merchant_free") else "Browse weapon and relic upgrades"
 		"water_key": return "Recover the submerged Tide Key"
-		"key": return "Take the floor key"
-		"chest": return "Open weapon chest"
+		"key": return "Take the " + str(data.label)
+		"chest": return "Claim the sword and buckler"
 		"loot": return "Collect supplies and Embers"
 	return ""
 
@@ -359,9 +373,9 @@ func interact(player: Node) -> void:
 			for item in data.get("items", []):
 				state.acquire_item(str(item))
 			state.set_flag(world.current_floor, str(data["flag"]))
-			world.notify("Weapon chest opened.")
+			world.notify("Sword and buckler  ·  Hold Q to guard. Train Strength to 6 at the fire to wield the sword.")
 		"loot":
-			state.souls += 20
+			state.souls = mini(1000000000, state.souls + 20)
 			if state.has_item("bow"):
 				state.add_ammo("bow", 8)
 			if state.has_item("staff"):

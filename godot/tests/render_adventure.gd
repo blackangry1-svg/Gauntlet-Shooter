@@ -319,6 +319,9 @@ func _capture_archive() -> void:
 	_aim_from(east + Vector3(-1.0, 0.08, -0.8), west + Vector3(0, -3, 0))
 	await physics_frame
 	await _capture("15_causeway")
+	if "--journey" in OS.get_cmdline_user_args():
+		await _capture_journey()
+		return
 	if "--poses" in OS.get_cmdline_user_args():
 		await _capture_poses()
 		return
@@ -334,6 +337,66 @@ func _capture_archive() -> void:
 	await _capture("16_magister")
 	await _sample(4)
 	reports[-1]["scene"] = "magister"
+
+func _capture_journey() -> void:
+	var world: Node = game.world
+	var hud: CanvasLayer = game.hud
+	var hero: CharacterBody3D = game.player
+	var feature: Node3D = world.get_feature("witness_lock")
+	_aim_from(feature.global_position+Vector3(-2.6,-0.88,1.0),feature.global_position)
+	hud.compass.enabled = true
+	hud.timer = 0.0
+	await create_timer(0.2).timeout
+	await _capture("30_lock")
+	state.set_flag(4,"gate_open")
+	state.set_flag(4,"shortcut_open")
+	hud.show_merchant()
+	await _capture("31_smith")
+	hud._close_shop()
+	hud.show_refuge()
+	await _capture("32_refuge")
+	hud._close_refuge()
+	hud._toggle_pause()
+	await _capture("33_pause")
+	hud._toggle_pause()
+	hud.journal.visible = true
+	paused = true
+	hud.timer = 0.0
+	await process_frame
+	await _capture("34_map")
+	hud.journal.visible = false
+	paused = false
+	var boss: CharacterBody3D = game.director.boss
+	_aim_from(boss.global_position + Vector3(7,0.04,0),boss.global_position + Vector3.UP * 1.98)
+	hud.notice_time = 0.0
+	await create_timer(0.31).timeout
+	await _capture("35_throne")
+	boss.take_damage(boss.max_hp)
+	await create_timer(0.25).timeout
+	var crown: Node3D = world.get_feature("crown")
+	_aim_from(crown.global_position + Vector3(2.5,-1.02,0.5),crown.global_position)
+	await physics_frame
+	hero.interact()
+	check(hud.end_screen.visible and paused,"first dawn panel")
+	await _capture("36_dawn")
+	hud._close_end()
+	state.set_flag(4,"lost_page")
+	hero.interact()
+	check(hud.end_screen.visible and paused and hud.ending.text.contains("promise"),"second dawn panel")
+	await _capture("37_memory")
+	hud._return_home()
+	await world.floor_built
+	check(world.current_floor == 0 and state.has_item("tower_heart"),"shore retains the Heart")
+	hud.notice_time = 0
+	await create_timer(0.24).timeout
+	await _capture("38_shore")
+	for id in ["weapon_chest","key_gate","return_lever","merchant","sun_roots"]:
+		var obj: Node3D = world.get_feature(id)
+		var here: Vector3 = world.cell_to_world(obj.data.cell)
+		var direction := Vector3.LEFT if absf(obj.rotation.y) > 1.0 else Vector3.BACK
+		_aim_from(here+Vector3.UP*0.02+direction*3.16,obj.global_position)
+		await create_timer(0.13).timeout
+		await _capture("39_"+id)
 
 func _capture_poses() -> void:
 	var foe: CharacterBody3D = game.director.boss

@@ -450,6 +450,8 @@ func take_damage(amount: float, stagger: float = 0.0, source_position: Vector3 =
 		incoming.y = 0.0
 		if incoming.length() > 0.1 and incoming.normalized().dot(_aim) > 0.35:
 			actual_damage *= 0.55
+	if director.has_signal("hit_confirmed"):
+		director.hit_confirmed.emit()
 	if animation != null:
 		animation.flinch()
 	hp = maxf(0.0, hp - actual_damage)

@@ -2,6 +2,7 @@ class_name AdventureDirector
 extends Node3D
 
 signal boss_status(name: String, hp: float, max_hp: float)
+signal hit_confirmed
 signal message(text: String)
 
 const EnemyScript = preload("res:/" + "/scripts/adventure_enemy.gd")

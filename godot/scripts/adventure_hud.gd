@@ -1,5 +1,14 @@
 extends CanvasLayer
 
+const Trim = preload("res:/" + "/scripts/atlas_trim.gd")
+const Guide = preload("res:/" + "/scripts/adventure_route.gd")
+var trim: Trim
+var compass := Guide.new()
+var inventory_scroll: ScrollContainer
+var end_screen: PanelContainer
+var ending: Label
+var controller := false
+
 var MapScript = load("res:/" + "/scripts/adventure_map.gd")
 var state
 var world
@@ -50,6 +59,8 @@ func configure(s: Node, w: Node, p: Node, d: Node) -> void:
 	player = p
 	director = d
 	state.progression_changed.connect(_mark_landmarks_dirty)
+	world.ending_requested.connect(show_end)
+	director.hit_confirmed.connect(trim.hit)
 	director.boss_status.connect(_boss_status)
 	director.set_quality_budget([8, 10, 12][quality_index])
 	refresh_floor()
@@ -60,38 +71,56 @@ func _ready() -> void:
 	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	root.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(root)
-	title = _label(Vector2(22, 16), Vector2(580, 28), 22)
-	objective = _label(Vector2(22, 48), Vector2(650, 60), 15)
+	trim = Trim.new()
+	root.add_child(trim)
+	title = _label(Vector2.ZERO,Vector2.ZERO,17)
+	_place(title, Vector2(-128,10), Vector2(256,26), Control.PRESET_CENTER_TOP)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	title.add_theme_font_override("font",Trim.book())
+	title.add_theme_color_override("font_color",Trim.PEARL)
+	objective = _label(Vector2.ZERO, Vector2.ZERO, 13)
+	_place(objective, Vector2(-196,42),Vector2(392,42), Control.PRESET_CENTER_TOP)
+	objective.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	objective.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	status = _label(Vector2(22, -96), Vector2(680, 25), 16, true)
-	health = _bar(Vector2(22, -63), Vector2(255, 13), Color(0.75, 0.23, 0.22))
-	stamina = _bar(Vector2(22, -42), Vector2(255, 9), Color(0.34, 0.72, 0.44))
-	prompt = _label(Vector2(-320, -115), Vector2(640, 34), 20)
-	_place(prompt, Vector2(-320, -115), Vector2(640, 34), Control.PRESET_CENTER_BOTTOM)
+	objective.add_theme_color_override("font_color",Color("f6e7cc"))
+	health = _bar(Vector2.ZERO, Vector2.ZERO, Color("cc4145"))
+	_place(health, Vector2(55,22), Vector2(176,11),Control.PRESET_TOP_LEFT)
+	stamina = _bar(Vector2.ZERO, Vector2.ZERO, Color("3ab6a2"))
+	_place(stamina, Vector2(55,36), Vector2(176,9),Control.PRESET_TOP_LEFT)
+	status = _label(Vector2(58,18),Vector2(169,18),11)
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	prompt = _label(Vector2.ZERO,Vector2.ZERO,16)
+	_place(prompt, Vector2(-272,-125), Vector2(544,35), Control.PRESET_CENTER_BOTTOM)
 	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	notice = _label(Vector2(-360, 75), Vector2(720, 66), 17)
-	_place(notice, Vector2(-220, 110), Vector2(440, 78), Control.PRESET_CENTER_TOP)
+	prompt.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	prompt.add_theme_stylebox_override("normal",Trim.box(Trim.INK,Trim.BRASS,4))
+	prompt.add_theme_color_override("font_color",Trim.PEARL)
+	prompt.clip_text = true
+	prompt.hide()
+	notice = _label(Vector2.ZERO, Vector2.ZERO, 15)
+	_place(notice, Vector2(-224,92), Vector2(448,55),Control.PRESET_CENTER_TOP)
 	notice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	notice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var controls := _label(Vector2(22, -23), Vector2(1000, 20), 12, true)
-	controls.text = "WASD / sticks  •  LMB/R1 attack  RMB/△ heavy  Q/L1 guard  Space/○ dodge  C/R3 jump  E/× use  F/□ heal  1–5 gear  Tab map  Esc pause"
+	notice.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	notice.add_theme_stylebox_override("normal",Trim.box(Color("0c0a16de"),Color("83684c"),5))
 	mini = MapScript.new()
-	mini.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	mini.position = Vector2(-226, 18)
-	mini.size = Vector2(204, 204)
+	mini.compact = true
 	root.add_child(mini)
-	fps_label = _label(Vector2(-300, 231), Vector2(275, 48), 12)
-	_place(fps_label, Vector2(-300, 231), Vector2(275, 48), Control.PRESET_TOP_RIGHT)
-	var crosshair := _label(Vector2(-9, -10), Vector2(18, 22), 20)
-	_place(crosshair, Vector2(-9, -10), Vector2(18, 22), Control.PRESET_CENTER)
-	crosshair.text = "+"
-	crosshair.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	boss_name = _label(Vector2(-300, -185), Vector2(600, 27), 19)
-	_place(boss_name, Vector2(-300, -185), Vector2(600, 27), Control.PRESET_CENTER_BOTTOM)
+	_place(mini,Vector2(-140,15),Vector2(122,122),Control.PRESET_TOP_RIGHT)
+	fps_label = _label(Vector2.ZERO,Vector2.ZERO,12)
+	_place(fps_label,Vector2(-253,166),Vector2(237,46),Control.PRESET_TOP_RIGHT)
+	fps_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	fps_label.hide()
+	boss_name = _label(Vector2.ZERO, Vector2.ZERO, 16)
+	_place(boss_name, Vector2(-175,-81), Vector2(350,23), Control.PRESET_CENTER_BOTTOM)
+	boss_name.add_theme_font_override("font",Trim.book())
+	boss_name.add_theme_color_override("font_color",Trim.PEARL)
 	boss_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	boss_health = _bar(Vector2(-300, -151), Vector2(600, 10), Color(0.76, 0.27, 0.3))
-	_place(boss_health, Vector2(-300, -151), Vector2(600, 10), Control.PRESET_CENTER_BOTTOM)
-	boss_health.visible = false
+	boss_health = _bar(Vector2.ZERO, Vector2.ZERO, Color("c54058"))
+	_place(boss_health,Vector2(-174,-56),Vector2(348,9),Control.PRESET_CENTER_BOTTOM)
+	boss_health.hide()
+	boss_name.hide()
 	journal = _panel(Vector2(-410, -225), Vector2(820, 450))
 	var row := HBoxContainer.new()
 	journal.add_child(row)
@@ -104,7 +133,7 @@ func _ready() -> void:
 	legend.text = "▲ Refuge / lift    ■ Gate / guardian    ◆ Mechanism    ● Find"
 	legend.add_theme_font_size_override("font_size", 13)
 	map_column.add_child(legend)
-	var inventory_scroll := ScrollContainer.new()
+	inventory_scroll = ScrollContainer.new()
 	inventory_scroll.custom_minimum_size = Vector2(370, 410)
 	inventory_scroll.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(inventory_scroll)
@@ -115,13 +144,16 @@ func _ready() -> void:
 	inventory.add_theme_font_size_override("font_size", 16)
 	inventory_scroll.add_child(inventory)
 	journal.visible = false
-	menu = _panel(Vector2(-185, -180), Vector2(370, 360))
+	menu = _panel(Vector2(-204,-214), Vector2(408,428))
 	var column := VBoxContainer.new()
 	menu.add_child(column)
+	column.add_theme_constant_override("separation", 5)
 	var heading := Label.new()
 	heading.text = "THE ELEMENTAL TOWER"
 	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	heading.add_theme_font_size_override("font_size", 24)
+	heading.add_theme_font_size_override("font_size", 21)
+	heading.add_theme_font_override("font", Trim.book())
+	heading.add_theme_color_override("font_color",Trim.GOLD)
 	column.add_child(heading)
 	_button(column, "Continue exploring", _toggle_pause)
 	_button(column, "Save journey", _save_journey)
@@ -129,22 +161,37 @@ func _ready() -> void:
 	_button(column, "Show performance (F9)", func(): show_fps = not show_fps)
 	_button(column, "Save and quit", _save_and_quit)
 	var hint := Label.new()
-	hint.text = "Rest at a refuge to heal and replenish limited ammunition.\nKeys and passages persist when you revisit floors."
+	hint.add_theme_font_size_override("font_size",14)
+	hint.add_theme_color_override("font_color",Trim.PARCHMENT)
+	hint.text = "WASD move    Shift run    C jump    Space dodge\nLeft / right mouse for light / heavy attacks\nE interact    Q guard    F heal    1–5 weapons\nR Sight    G trail    Tab map & controls    F5 save"
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(hint)
 	save_status = Label.new()
 	save_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(save_status)
 	menu.visible = false
-	shop = _panel(Vector2(-245, -235), Vector2(490, 470))
+	shop = _panel(Vector2(-384, -231), Vector2(768, 462))
+	var shop_row := HBoxContainer.new()
+	shop_row.add_theme_constant_override("separation",18)
+	shop.add_child(shop_row)
+	var portrait := TextureRect.new()
+	portrait.texture = load("res:/" + "/assets/ui/smith_v1.png")
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.custom_minimum_size = Vector2(264,396)
+	shop_row.add_child(portrait)
 	var shop_column := VBoxContainer.new()
-	shop.add_child(shop_column)
+	shop_column.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	shop_row.add_child(shop_column)
 	shop_title = Label.new()
-	shop_title.add_theme_font_size_override("font_size", 21)
+	shop_title.add_theme_font_size_override("font_size", 19)
+	shop_title.add_theme_color_override("font_color", Trim.PEARL)
+	shop_title.add_theme_font_override("font",Trim.book())
 	shop_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	shop_column.add_child(shop_title)
 	var shop_scroll := ScrollContainer.new()
-	shop_scroll.custom_minimum_size = Vector2(450, 350)
+	shop_scroll.custom_minimum_size = Vector2(436, 326)
+	shop_scroll.follow_focus = true
 	shop_column.add_child(shop_scroll)
 	shop_list = VBoxContainer.new()
 	shop_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -163,6 +210,7 @@ func _ready() -> void:
 		refuge_buttons[attribute] = _button(refuge_column, attribute.capitalize(), _buy_level.bind(attribute))
 	_button(refuge_column, "Return to the labyrinth", _close_refuge)
 	refuge.visible = false
+	_make_end()
 	damage_flash = ColorRect.new()
 	damage_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	damage_flash.color = Color(0.8, 0.05, 0.03, 0)
@@ -184,6 +232,11 @@ func _label(position_value: Vector2, dimensions: Vector2, font: int, bottom: boo
 	label.size = dimensions
 	label.add_theme_font_size_override("font_size", font)
 	label.add_theme_color_override("font_color", Color(0.93, 0.94, 0.91))
+	label.add_theme_color_override("font_shadow_color",Color("000000f0"))
+	label.add_theme_constant_override("shadow_offset_x",1)
+	label.add_theme_constant_override("shadow_offset_y",1)
+	label.add_theme_constant_override("outline_size",3)
+	label.add_theme_color_override("font_outline_color",Color("0c0b16c8"))
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(label)
 	return label
@@ -210,12 +263,9 @@ func _panel(position_value: Vector2, dimensions: Vector2) -> PanelContainer:
 	panel.set_anchors_and_offsets_preset(Control.PRESET_CENTER)
 	panel.position = position_value
 	panel.size = dimensions
-	var background := StyleBoxFlat.new()
-	background.bg_color = Color(0.035, 0.047, 0.075, 0.97)
-	background.content_margin_left = 16
-	background.content_margin_right = 16
-	background.content_margin_top = 16
-	background.content_margin_bottom = 16
+	var background := Trim.box(Color("110f1bf9"), Trim.BRASS, 16, 2)
+	background.shadow_color = Color("060609b0")
+	background.shadow_size = 10
 	panel.add_theme_stylebox_override("panel", background)
 	root.add_child(panel)
 	return panel
@@ -223,6 +273,7 @@ func _panel(position_value: Vector2, dimensions: Vector2) -> PanelContainer:
 func _button(parent: Node, text: String, action: Callable) -> Button:
 	var button := Button.new()
 	button.text = text
+	Trim.button(button)
 	button.custom_minimum_size = Vector2(300, 43)
 	button.pressed.connect(action)
 	parent.add_child(button)
@@ -231,32 +282,56 @@ func _button(parent: Node, text: String, action: Callable) -> Button:
 func _input(event: InputEvent) -> void:
 	if state == null:
 		return
+	var key: int = KEY_NONE
+	var button: int = -1
 	if event is InputEventKey and event.pressed and not event.echo:
-		if event.keycode == KEY_ESCAPE:
-			_toggle_pause()
-			get_viewport().set_input_as_handled()
-		elif event.keycode == KEY_TAB:
-			refuge.visible = false
-			shop.visible = false
-			journal.visible = not journal.visible
-			menu.visible = false
-			get_tree().paused = journal.visible
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if journal.visible else Input.MOUSE_MODE_CAPTURED
-			get_viewport().set_input_as_handled()
-		elif event.keycode == KEY_F5:
-			_save_journey()
-		elif event.keycode == KEY_F9:
-			show_fps = not show_fps
+		key = event.keycode if event.keycode != KEY_NONE else event.physical_keycode
+		controller = false
 	elif event is InputEventJoypadButton and event.pressed:
-		if event.button_index == JOY_BUTTON_START:
-			_toggle_pause()
-		elif event.button_index == JOY_BUTTON_BACK:
-			refuge.visible = false
-			shop.visible = false
-			menu.visible = false
-			journal.visible = not journal.visible
-			get_tree().paused = journal.visible
-			Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if journal.visible else Input.MOUSE_MODE_CAPTURED
+		button = event.button_index
+		controller = true
+	else:
+		return
+	if end_screen.visible:
+		if key in [KEY_ESCAPE, KEY_ENTER] or button in [JOY_BUTTON_B, JOY_BUTTON_START]:
+			_close_end()
+		else:
+			return
+	elif key == KEY_ESCAPE or button == JOY_BUTTON_START or (button == JOY_BUTTON_B and get_tree().paused):
+		_toggle_pause()
+	elif key == KEY_TAB or button == JOY_BUTTON_BACK:
+		refuge.hide()
+		shop.hide()
+		menu.hide()
+		journal.visible = not journal.visible
+		get_tree().paused = journal.visible
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if journal.visible else Input.MOUSE_MODE_CAPTURED
+		if journal.visible:
+			inventory_scroll.scroll_vertical = 0
+			timer = 0.0
+	elif key == KEY_G or button == JOY_BUTTON_DPAD_DOWN:
+		if menu.visible or shop.visible or refuge.visible:
+			return
+		compass.enabled = not compass.enabled
+		compass.invalidate()
+		timer = 0.0
+		show_message("A golden trail marks the next turns on your map." if compass.enabled else "Your footsteps are your own.")
+	elif key == KEY_F5:
+		_save_journey()
+	elif key == KEY_F9:
+		show_fps = not show_fps
+	elif journal.visible and (key in [KEY_UP,KEY_DOWN,KEY_PAGEUP,KEY_PAGEDOWN] or button in [JOY_BUTTON_RIGHT_SHOULDER,JOY_BUTTON_LEFT_SHOULDER]):
+		var up := key in [KEY_UP,KEY_PAGEUP] or button == JOY_BUTTON_LEFT_SHOULDER
+		inventory_scroll.scroll_vertical += -125 if up else 125
+	else:
+		return
+	get_viewport().set_input_as_handled()
+
+func _focus_in(container: Node) -> void:
+	for child in container.find_children("*","Button",true,false):
+		if not child.disabled and child.is_visible_in_tree():
+			child.grab_focus()
+			return
 
 func _toggle_pause() -> void:
 	if refuge.visible:
@@ -265,10 +340,16 @@ func _toggle_pause() -> void:
 	if shop.visible:
 		_close_shop()
 		return
-	journal.visible = false
+	if journal.visible:
+		journal.visible = false
+		get_tree().paused = false
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+		return
 	menu.visible = not menu.visible
 	get_tree().paused = menu.visible
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if menu.visible else Input.MOUSE_MODE_CAPTURED
+	if menu.visible:
+		_focus_in(menu)
 
 func _cycle_quality() -> void:
 	quality_index = (quality_index + 1) % 3
@@ -280,11 +361,12 @@ func _cycle_quality() -> void:
 
 func show_message(text: String) -> void:
 	notice.text = text
-	notice_time = 6.0
+	notice_time = 4.4
 
 func refresh_floor() -> void:
 	if world == null:
 		return
+	compass.invalidate()
 	last_cell = Vector2i(-99, -99)
 	discoveries[state.current_floor] = state.map_seen_cells(state.current_floor)
 	mapped_flags = state.floor_flags(state.current_floor)
@@ -298,7 +380,8 @@ func refresh_floor() -> void:
 
 func _process(delta: float) -> void:
 	notice_time = maxf(0, notice_time - delta)
-	notice.visible = notice_time > 0
+	notice.visible = notice_time > 0 and not get_tree().paused
+	notice.modulate.a = minf(1.0,notice_time*3.0)
 	damage_flash.color.a = maxf(0, damage_flash.color.a - delta * 0.9)
 	timer -= delta
 	if timer > 0 or state == null or player == null:
@@ -311,16 +394,18 @@ func _process(delta: float) -> void:
 	if player.hp < last_hp:
 		damage_flash.color.a = 0.19
 	last_hp = player.hp
-	var weapon: String = str(state.equipped_weapon)
-	var ammo: String = ""
-	if weapon == "bow":
-		ammo = " • " + str(state.arrows) + " arrows"
-	elif weapon == "staff":
-		ammo = " • " + str(state.staff_charges) + " charges"
-	status.text = "Lv " + str(state.hero_level) + " • " + _xp_progress() + "  |  " + str(state.weapon_def(weapon).get("name", weapon.capitalize())) + " • Tier " + str(state.tool_level(weapon)) + ammo + "  |  Flasks " + str(player.flasks) + "  |  Embers " + str(state.souls)
-	objective.text = _objective()
-	prompt.text = str(player.get_interaction_prompt())
+	status.text = "%d / %d" % [ceili(player.hp),int(player.max_hp)]
+	var use_text: String = player.get_interaction_prompt()
+	prompt.text = (("A    " if controller else "E    ") + use_text) if not use_text.is_empty() else ""
+	prompt.visible = not use_text.is_empty() and not get_tree().paused
 	_update_map()
+	var goal: String = _objective()
+	if compass.enabled and not compass.objective.is_empty():
+		goal = (compass.bearing + "    •    " if not compass.bearing.is_empty() else "") + compass.objective
+	objective.text = goal
+	objective.visible = not get_tree().paused and not boss_health.visible
+	_combat_readout()
+	trim.sync(self)
 	fps_label.visible = show_fps
 	if show_fps:
 		var count: int = director.active_enemy_count()
@@ -336,7 +421,7 @@ func _process(delta: float) -> void:
 			if state.has_item(id):
 				var tier_text: String = " • Tier " + str(state.tool_level(id)) if id in ["buckler", "tide_charm", "ember_sigil", "gale_mantle", "aether_sight"] else ""
 				text += id.replace("_", " ").capitalize() + tier_text + "\n"
-		inventory.text = _return_notes() + text + "\n" + _objective()
+		inventory.text = "CURRENT TASK\n" + _objective() + "\n\n" + _return_notes() + text + "\nFIELD CONTROLS\nE / A   Use    F / X   Heal    Q / LB   Guard\nLeft / right mouse or RB / Y   Attack\nSpace / B   Dodge    C / R3   Jump\nShift / L3   Sprint    1–5 / left, right   Gear\nR / D-pad up   Sight    G / D-pad down   Trail\nPgUp / PgDn or LB / RB   Scroll this page"
 
 func map_reveal_radius() -> int:
 	if not state.has_item("aether_sight"):
@@ -379,11 +464,15 @@ func _update_map() -> void:
 		discoveries[floor_index] = seen
 		last_cell = cell
 		last_reveal_radius = radius
+	var new_route: bool = compass.update(world,state,player,cell,chart_changed)
+	var offset: Vector3 = (player.global_position - world.cell_to_world(cell))/world.cell_size
 	for chart in [mini, full_map]:
-		if refresh_tiles:
+		if new_route:
+			chart.trail = compass.trail
+		if refresh_tiles or new_route:
 			chart.seen = seen
 			chart.queue_redraw()
-		chart.place_hero(cell, player.rotation.y)
+		chart.place_hero(cell, player.rotation.y, Vector2(offset.x,offset.z))
 
 func _return_notes() -> String:
 	var notes := PackedStringArray()
@@ -430,7 +519,9 @@ func _objective() -> String:
 			return "Find the Cinder Key. Its gate guards the south bank of the forge lake."
 		if floor == 1:
 			return "Find the underground lake. Dive at the east landing and swim down to the key."
-		return "Explore branching corridors for this floor's key. Refuge lifts allow return journeys."
+		if not state.has_item("sword"):
+			return "Find the knight’s chest beyond the shore.  E opens chests."
+		return "Find the " + str(world.active_spec.get("key","key")) + " among the roots."
 	if floor == 1 and not state.has_flag(1, "lake_shortcut_open") and not state.has_flag(1, "gate_open"):
 		return "Surface at the west landing. The key turns its winch and also opens the guardian’s gate."
 	if not state.has_flag(floor, "gate_open"):
@@ -489,6 +580,7 @@ func show_merchant() -> void:
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_refresh_shop()
+	_focus_in(shop)
 
 func _close_shop() -> void:
 	shop.visible = false
@@ -499,7 +591,7 @@ func _refresh_shop() -> void:
 	for child in shop_list.get_children():
 		shop_list.remove_child(child)
 		child.queue_free()
-	shop_title.text = "CAPTIVE TOWER SMITH  •  " + str(state.souls) + " Embers"
+	shop_title.text = "Inga’s Forge    •    " + str(state.souls) + " Embers"
 	for id: String in ["driftwood", "sword", "bow", "staff", "spear", "buckler", "tide_charm", "ember_sigil", "gale_mantle", "aether_sight"]:
 		if not state.has_item(id):
 			continue
@@ -515,6 +607,7 @@ func _buy_upgrade(id: String) -> void:
 	else:
 		show_message("More Embers are needed, or this tool is fully improved.")
 	_refresh_shop()
+	_focus_in(shop)
 
 func _requirement_text(id: String) -> String:
 	var requirements: Dictionary = state.weapon_requirements(id)
@@ -531,6 +624,7 @@ func show_refuge() -> void:
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	_refresh_refuge()
+	_focus_in(refuge)
 
 func _close_refuge() -> void:
 	refuge.visible = false
@@ -555,3 +649,82 @@ func _buy_level(attribute: String) -> void:
 		player.rest_at_checkpoint()
 		show_message("Level " + str(state.hero_level) + " • " + attribute.capitalize() + " increased.")
 	_refresh_refuge()
+
+func _make_end() -> void:
+	end_screen = _panel(Vector2(-335,-253),Vector2(670,506))
+	var stack := VBoxContainer.new()
+	end_screen.add_child(stack)
+	var seal := TextureRect.new()
+	seal.texture = load("res:/" + "/assets/ui/dawn_v1.png")
+	seal.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	seal.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	seal.custom_minimum_size.y = 175
+	stack.add_child(seal)
+	var heading := Label.new()
+	heading.text = "The Sea Remembers"
+	heading.add_theme_font_override("font",Trim.book())
+	heading.add_theme_font_size_override("font_size",30)
+	heading.add_theme_color_override("font_color",Trim.PEARL)
+	heading.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	stack.add_child(heading)
+	ending = Label.new()
+	ending.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	ending.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	ending.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	ending.add_theme_font_size_override("font_size",15)
+	ending.add_theme_color_override("font_color",Trim.PARCHMENT)
+	ending.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	stack.add_child(ending)
+	var actions := HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override("separation",12)
+	stack.add_child(actions)
+	_button(actions,"Keep exploring",_close_end)
+	_button(actions,"See the shore again",_return_home)
+	end_screen.hide()
+
+func show_end() -> void:
+	if not state.has_item("tower_heart") or not state.has_flag(4,"dawn"):
+		return
+	var roads := 0
+	var freed := 0
+	for n in range(5):
+		roads += int(state.has_flag(n,"shortcut_open"))
+		freed += int(state.has_flag(n,"merchant_free"))
+	var memory := "Your piece of driftwood flowers. Somewhere far below, a fishing boat turns for home."
+	if state.has_flag(4,"lost_page"):
+		memory = "By first light the ink returns to the lost page. The promise to the sea is in your own hand. At the foot of the tower, a boat waits."
+	ending.text = "The Heart settles into the crown. Glass gives way to morning, and the waves carry the sound of five bells.\n\n" + memory + "\n\nFive guardians fallen    •    %d of 5 return gates open\nLevel %d    •    %d smiths freed" % [roads,state.hero_level,freed]
+	end_screen.show()
+	get_tree().paused = true
+	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+	_focus_in(end_screen)
+
+func _close_end() -> void:
+	end_screen.hide()
+	get_tree().paused = false
+	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+
+func _return_home() -> void:
+	_close_end()
+	state.change_floor(0)
+
+func _combat_readout() -> void:
+	var hit: Dictionary = {}
+	if player.camera and player.is_inside_tree():
+		var eye: Vector3 = player.camera.global_position
+		var ray := PhysicsRayQueryParameters3D.create(eye, eye-player.camera.global_basis.z*32.0,3)
+		hit = player.get_world_3d().direct_space_state.intersect_ray(ray)
+	trim.target = ""
+	trim.danger = ""
+	var enemy: Node = hit.get("collider")
+	if boss_health.visible and is_instance_valid(director.boss):
+		enemy = director.boss
+	if not is_instance_valid(enemy) or not enemy.is_in_group("adventure_enemy") or enemy.hp <= 0:
+		return
+	if not enemy.is_boss:
+		trim.target = enemy.profile.get("name","")
+		trim.remaining = clampf(enemy.hp/enemy.max_hp,0.0,1.0)
+	if enemy.phase == enemy.Phase.WINDUP:
+		var pattern: String = enemy._attack.get("pattern","")
+		trim.danger = {"slam":"Ground strike   •   Back away", "charge":"Charge   •   Sidestep", "dive":"Dive   •   Sidestep", "fan":"Volley   •   Watch the gaps", "ranged":"Missile   •   Take cover", "breath":"Fire breath   •   Keep moving", "blink":"Glass step   •   Dodge"}.get(pattern,"Strike   •   Guard or evade")

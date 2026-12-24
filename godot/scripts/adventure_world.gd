@@ -899,15 +899,15 @@ func _physics_process(delta: float) -> void:
 				player.global_position = bank if state != null and state.has_flag(3, "gate_open") else get_spawn_position()
 				player.velocity = Vector3.ZERO
 				notify("A rising current carries you back to shelter.")
-		if current_floor == 2 and _burn_cooldown <= 0.0:
+		if current_floor == 2:
 			var chasm: bool = ForgeLake.BASIN.has_point(cell) and player.global_position.y <= ForgeLake.LAVA_LEVEL + 0.05
-			if chasm or _hazard_cells.has(Maze.cell_key(cell)):
-				var damage: float = fire_hazard_damage(chasm)
-				player.take_damage(damage, cell_to_world(cell))
-				if chasm:
-					player.global_position = cell_to_world(ForgeLake.SOUTH) + Vector3.UP * 0.08
-					player.velocity = Vector3.ZERO
-					notify("The Ember Sigil casts you back to the south bank." if state != null and state.has_item("ember_sigil") else "The furnace current throws you back onto the south bank.")
+			if _burn_cooldown <= 0.0 and (chasm or _hazard_cells.has(Maze.cell_key(cell))):
+				player.take_damage(fire_hazard_damage(chasm),player.global_position)
 				_burn_cooldown = 0.8
+			# A cooldown limits damage only. Never allow a second fall to miss rescue.
+			if chasm:
+				player.global_position = cell_to_world(ForgeLake.SOUTH) + Vector3.UP * 0.08
+				player.velocity = Vector3.ZERO
+				notify("The Ember Sigil casts you back to the south bank." if state != null and state.has_item("ember_sigil") else "The furnace current throws you back onto the south bank.")
 		if player.global_position.y < -8.0 and current_floor != 1:
 			player.take_damage(200.0, player.global_position)

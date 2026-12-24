@@ -514,17 +514,28 @@ func _capture_poses() -> void:
 	game.hud.notice_time = 0.0
 	await create_timer(0.36).timeout
 	await _capture("20_ready")
-	foe.begin_attack(foe.choose_attack())
-	foe.set_physics_process(true)
+	var original_hp: float = foe.hp
+	var full_hp: float = hero.hp
+	check(game.director.fire_projectile(foe,Vector3.RIGHT,20.0,9.0,Color("ff8657")),"incoming bolt")
+	for frame in 29:
+		await physics_frame
 	Input.action_press("adventure_guard")
-	await create_timer(0.28).timeout
+	for frame in 4:
+		await physics_frame
 	await _capture("21_raised")
-	hero.take_damage(2.0,foe.global_position)
-	await physics_frame
-	check(hero.hands.shield.frame == 2,"block sparks")
+	for frame in 18:
+		await physics_frame
+		if game.hud.trim._counter > 0.0:
+			break
+	check(hero.hands.shield.frame == 2 and game.hud.trim._counter > 0.0 and hero.hp == full_hp,"returned with buckler")
 	await _capture("22_parry")
 	Input.action_release("adventure_guard")
-	await create_timer(0.30).timeout
+	await create_timer(0.46).timeout
+	check(foe.hp == original_hp-40.0,"reflected bolt finds the caster")
+	hero.take_damage(2.0,hero.global_position+hero.global_basis.x*4.0)
+	await create_timer(0.14).timeout
+	await _capture("22_side")
+	foe.set_physics_process(true)
 	hero.attempt_attack(true)
 	await create_timer(0.15).timeout
 	await _capture("23_windup")

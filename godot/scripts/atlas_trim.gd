@@ -22,6 +22,10 @@ var target := ""
 var remaining := 0.0
 var _blade: Texture2D
 var _impact := 0.0
+var _counter := 0.0
+var _warning_time := 0.0
+var _incoming := Vector3.ZERO
+var _bearing := Vector2.ZERO
 var _xp_ready := false
 var _signature := ""
 var _pad := false
@@ -75,7 +79,26 @@ func hit() -> void:
 	_impact = 0.14
 	queue_redraw()
 
+func hurt(offset: Vector3) -> void:
+	_incoming = Vector3(offset.x,0,offset.z)
+	_warning_time = 0.64 if _incoming.length_squared() > 0.25 else 0.0
+	_bearing = Vector2.ZERO
+	queue_redraw()
+
+func returned() -> void:
+	_counter = 0.58
+	queue_redraw()
+
 func _process(delta: float) -> void:
+	if _warning_time > 0.0:
+		_warning_time -= delta
+		if _warning_time <= 0:
+			_bearing = Vector2.ZERO
+			queue_redraw()
+	if _counter > 0.0:
+		_counter -= delta
+		if _counter <= 0.0:
+			queue_redraw()
 	if _impact > 0.0:
 		_impact -= delta
 		if _impact <= 0:
@@ -84,6 +107,9 @@ func _process(delta: float) -> void:
 func sync(hud: CanvasLayer) -> void:
 	var state: Node = hud.state
 	var player: Node = hud.player
+	if _warning_time > 0.0:
+		var relative: Vector3 = player.global_basis.inverse()*_incoming
+		_bearing = Vector2(relative.x,relative.z).normalized()
 	var cost: int = state.level_up_cost()
 	level = state.hero_level
 	_xp_ready = state.can_level_up()
@@ -106,7 +132,7 @@ func sync(hud: CanvasLayer) -> void:
 		travel = "TIDE CHARM"
 	elif player.is_riding_gust:
 		travel = "GALE MANTLE"
-	var sign_key := str([size,level,ratio,_pad,flask_count,embers,wield,ammo,travel,guardian,use_prompt,target,remaining,danger,accent])
+	var sign_key := str([size,level,ratio,_pad,flask_count,embers,wield,ammo,travel,guardian,_bearing,use_prompt,target,remaining,danger,accent])
 	if sign_key != _signature:
 		_signature = sign_key
 		queue_redraw()
@@ -176,7 +202,20 @@ func _draw() -> void:
 	if not use_prompt:
 		_lozenge(cx-104,size.y-28,208,21,10,Color("0a0a13be"))
 		_script(cx-96,size.y-13,"Back   Journal    ↓   Guidance" if _pad else "Tab   Journal      G   Guidance",12,PARCHMENT,192)
+	if _counter > 0.0:
+		_lozenge(cx-75,cy-56,150,23,10,INK)
+		_script(cx-70,cy-40,"Bolt returned",14,Color("9af9ff"),140,true)
 	var center := Vector2(cx,cy)
+	if _bearing != Vector2.ZERO:
+		var axis := _bearing*113.0
+		var span := _bearing.orthogonal()*19.0
+		var head := center+axis+_bearing*11.0
+		var a := center+axis-span
+		var b := center+axis+span
+		draw_colored_polygon(PackedVector2Array([a,head,b,center+axis+_bearing*2.0]),Color("fb4436"))
+		var edge := PackedVector2Array([a,head,b])
+		draw_polyline(edge,INK,4.0)
+		draw_polyline(edge,Color("ffd991"),1.6)
 	_diamond(center,2.6,2.6,INK)
 	_diamond(center,1.4,1.4,PEARL)
 	for i in range(4):

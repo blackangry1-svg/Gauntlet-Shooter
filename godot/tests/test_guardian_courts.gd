@@ -12,6 +12,9 @@ const SIDE := [Vector3.FORWARD, Vector3.FORWARD, Vector3.RIGHT, Vector3.RIGHT, V
 var checks := 0
 var failures := 0
 var duels := 0
+var caster: AdventureBoss
+var firing_point: Vector3
+var turned_shots := 0
 var deaths := 0
 var game: Node
 var state: Node
@@ -105,6 +108,128 @@ func _aim(at: Vector3) -> void:
 func _release() -> void:
 	for action in ["adventure_heavy","adventure_heal","adventure_forward","adventure_guard","adventure_right"]:
 		Input.action_release(action)
+
+func _shooting_lane() -> void:
+	Input.action_release("adventure_guard")
+	hero.cancel_combat()
+	hero.heal_to_full()
+	hero.global_position = firing_point + Vector3.FORWARD*8.4
+	hero.rotation.y = PI
+	hero.camera.rotation.x = 0.0
+	caster.clear_hostile_intent()
+	caster.set_awake(false)
+	caster.global_position = firing_point
+	game.hud.notice_time = 0.0
+	await step(3)
+
+func _launch_bolt() -> Node:
+	check(director.fire_projectile(caster, Vector3.FORWARD, 20.0, 12.0, Color("ff942e")),"real hostile shot")
+	return get_nodes_in_group("adventure_hostile_projectile").back()
+
+func _raise_guard() -> void:
+	Input.action_press("adventure_guard")
+	await step(10)
+
+func _negative_cases() -> void:
+	var losses := {"unarmed":20.0,"early":7.0,"rear":20.0,"exhausted":20.0,"repeated":7.0}
+	for situation: String in losses:
+		await _shooting_lane()
+		if situation != "unarmed":
+			state.acquire_item("buckler")
+		if situation == "rear":
+			hero.rotation.y = 0
+		var bolt: Node = _launch_bolt()
+		if situation == "early":
+			Input.action_press("adventure_guard")
+		elif situation == "repeated":
+			await step(12)
+			await _raise_guard()
+			Input.action_release("adventure_guard")
+		await step(8 if situation == "repeated" else 30)
+		if situation == "exhausted":
+			hero.stamina = 4.0
+			hero._regen_delay = 1.0
+		await _raise_guard()
+		check(not is_instance_valid(bolt) and turned_shots == 0, situation+" spends bolt normally")
+		check(is_equal_approx(hero.hp,hero.max_hp-losses[situation]), situation+" damage")
+		check(hero.is_guard_broken == (situation == "exhausted"), situation+" guard condition")
+		if situation == "rear":
+			var trim: Control = game.hud.trim
+			trim.sync(game.hud)
+			check(trim._bearing.dot(Vector2.DOWN)>0.98,"rear hit marks the back")
+			hero.rotation.y = PI*0.5
+			trim.sync(game.hud)
+			check(trim._bearing.dot(Vector2.LEFT)>0.98,"damage direction follows the turn")
+			await step(44)
+			check(trim._bearing == Vector2.ZERO,"direction fades")
+			hero.take_damage(1.0,hero.global_position)
+			trim.sync(game.hud)
+			check(trim._bearing == Vector2.ZERO,"environmental burn has no compass bearing")
+
+func _counter() -> void:
+	await _shooting_lane()
+	var hp: float = caster.hp
+	var bolt: Node = _launch_bolt()
+	if bolt == null:
+		return
+	var identity: int = bolt.get_instance_id()
+	await step(30)
+	await _raise_guard()
+	check(turned_shots == 1 and hero.hp == hero.max_hp and is_equal_approx(hero.stamina,hero.max_stamina-10.0),"timing returns one shot for ten stamina")
+	check(director.projectile_count()==1 and is_instance_valid(bolt) and bolt.get_instance_id() == identity and bolt._returned,"same bolt and cap slot")
+	if is_instance_valid(bolt):
+		check(bolt.direction.dot(Vector3.BACK)>0.99 and bolt._sweep.collision_mask == 3, "reverse shot cannot work switches")
+	check(game.hud.trim._counter>0 and hero.hands.shield.frame==2,"feedback with selected shield")
+	check(game.hud.trim._bearing == Vector2.ZERO,"no damage indicator for a return")
+	Input.action_release("adventure_guard")
+	await step(36)
+	check(caster.hp == hp-40.0 and director.projectile_count()==0,"original caster takes one doubled hit")
+	await _shooting_lane()
+	hp = caster.hp
+	_launch_bolt()
+	_launch_bolt()
+	await step(30)
+	await _raise_guard()
+	check(turned_shots == 2 and hero.hp < hero.max_hp,"one perfect return per volley")
+	await step(36)
+	check(caster.hp == hp-40.0,"the other shot was blocked normally")
+
+func _closing_gate() -> void:
+	var gate: Node3D = world.get_feature("key_gate")
+	firing_point = world.cell_to_world(gate.data.cell)+Vector3(0,0.05,4.0)
+	state.set_flag(0,"gate_open")
+	world.refresh_features()
+	await _shooting_lane()
+	var hp: float = caster.hp
+	_launch_bolt()
+	await step(30)
+	await _raise_guard()
+	state.set_flag(0,"gate_open",false)
+	world.refresh_features()
+	await step(39)
+	check(turned_shots == 3 and director.projectile_count()==0 and caster.hp == hp,"a closing gate stops the reflected bolt")
+	await _shooting_lane()
+	hero.global_position = world.get_spawn_position()
+	check(not director.fire_projectile(caster,Vector3.FORWARD,20,12,Color.GOLD),"no bolts from within refuge")
+	check(hero._counter_time == 0.0 and hero._counter_lock == 0.0,"no parry travels between fights")
+
+func _shield_drill() -> void:
+	director.set_physics_process(false)
+	caster = director.boss
+	firing_point = caster.global_position
+	hero.bolt_returned.connect(_count_turn)
+	await _negative_cases()
+	await _counter()
+	await _closing_gate()
+	_release()
+	hero.bolt_returned.disconnect(_count_turn)
+	hero.cancel_combat()
+	state.new_game()
+	director.set_physics_process(true)
+	await step(12)
+
+func _count_turn() -> void:
+	turned_shots += 1
 
 func _echo_rehearsal() -> void:
 	# This separate warning fixture is discarded before the full-health duel.
@@ -232,6 +357,7 @@ func _run() -> void:
 	world = game.world
 	hero.died.connect(func(): deaths += 1)
 	await step(10)
+	await _shield_drill()
 	for stage in 5:
 		index = stage
 		if index == 4:
@@ -249,5 +375,5 @@ func _run() -> void:
 			break
 	check(duels == 5 and deaths == 0,"all five courts survived")
 	await state.finish_audio_for_exit()
-	print("COURT_RESULT checks=",checks," failures=",failures," duels=",duels," deaths=",deaths)
+	print("COURT_RESULT checks=",checks," failures=",failures," duels=",duels," deaths=",deaths," reflected=",turned_shots)
 	quit(1 if failures else 0)

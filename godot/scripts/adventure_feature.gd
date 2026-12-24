@@ -400,7 +400,7 @@ func interact(player: Node) -> void:
 				for item in data.items:
 					state.acquire_item(str(item))
 				state.set_flag(world.current_floor, str(data.flag))
-			world.notify("Sword, buckler and 16 XP    •    Q or LB guards. Train Strength to 6 at a fire.")
+			world.notify("Sword and buckler  •  Train Strength to 6. Tap Q or LB as a bolt strikes to send it back.")
 		"loot":
 			if state.has_method("claim_treasure"):
 				state.claim_treasure(str(data.flag), [], 0, 20, true, true)

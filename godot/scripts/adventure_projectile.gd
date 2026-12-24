@@ -12,7 +12,8 @@ var remaining_life: float = 3.0
 var _spent: bool = false
 var _sweep := PhysicsRayQueryParameters3D.new()
 static var _hit_shape: SphereShape3D
-static var _meshes := {}
+const Spellfire = preload("res:/" + "/scripts/spellfire.gd")
+static var _arrow: BoxMesh
 
 func _ready() -> void:
 	add_to_group("adventure_projectile")
@@ -35,6 +36,7 @@ func _ready() -> void:
 		_sweep.exclude = [get_rid()]
 	var visual := MeshInstance3D.new()
 	visual.mesh = _ammunition(weapon_id == "staff")
+	visual.extra_cull_margin = 0.27
 	visual.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(visual)
 	if direction.length_squared() > 0.01:
@@ -42,26 +44,16 @@ func _ready() -> void:
 
 # One immutable mesh and material for each projectile family, shared across floors.
 static func _ammunition(magic: bool) -> PrimitiveMesh:
-	if _meshes.has(magic):
-		return _meshes[magic]
-	var mesh: PrimitiveMesh
 	if magic:
-		var orb := SphereMesh.new()
-		orb.radius = 0.13
-		orb.height = 0.26
-		orb.radial_segments = 10
-		orb.rings = 5
-		mesh = orb
-	else:
-		var arrow := BoxMesh.new()
-		arrow.size = Vector3(0.045, 0.045, 0.52)
-		mesh = arrow
-	var material := StandardMaterial3D.new()
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.albedo_color = Color(1.0, 0.37, 0.12) if magic else Color(0.85, 0.73, 0.45)
-	mesh.material = material
-	_meshes[magic] = mesh
-	return mesh
+		return Spellfire.orb(Color("ff651b"))
+	if _arrow == null:
+		_arrow = BoxMesh.new()
+		_arrow.size = Vector3(0.045, 0.045, 0.52)
+		var material := StandardMaterial3D.new()
+		material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		material.albedo_color = Color(0.85, 0.73, 0.45)
+		_arrow.material = material
+	return _arrow
 
 func _physics_process(delta: float) -> void:
 	if _spent:

@@ -58,3 +58,13 @@ Inga's little anvil is hard to identify. Present a full-height transparent illus
 ## Timed buckler
 
 An ordinary held guard already reduces frontal damage and costs stamina. Reward the deliberate press at impact. Open a 0.22 s window when raising an owned buckler, with a 0.65 s rearm delay. Turn back one frontal hostile bolt along its incoming path for twice its damage using the existing projectile and sweep. Spend ten stamina and briefly mark the successful return. The bolt cannot work a switch or pass stone, gates or a refuge. Keep ordinary guarding, melee, dodging, stagger, actual attack costs and finite ammunition unchanged. Check early, late, rear, depleted, repeated and successful presses with a moving projectile, original caster, closed wall and finite projectile count. Show the move at the chest and in the journal.
+
+## Combat readability and recovery
+
+Crowds can reach the player from behind. Show one short-lived directional wedge for the last hit. Reflect the bearing as the player turns. Successful counters and damage without a direction leave no misleading arrow. Use HUD drawing only, with no extra actors or timers. Verify the rear, side and expiry, then inspect a rendered return.
+
+A fall into the Fire basin during the shared burn cooldown could skip rescue until the next damage tick. Make relocation independent of damage. A second contact must return the hero to the same bank immediately, without stacking damage, losing health to the generic void, or granting a shortcut.
+
+## Play the route as a single character
+
+A connected grid and five isolated duels do not demonstrate that a fresh adventurer will finish with sufficient training, ammunition or healing. Follow the opt-in trail from Saltwatch to dawn in one isolated game. Use fixed physics steps, normal movement and combat inputs, camera targeting, the interaction ray and earned rest menu choices. Do not seed relics, grant experience, move the hero by assignment, stage the bosses or override damage. Record stalls, deaths, supplies, long walks, gates and the behavior of the two revisits. Verify clean launches from the packaged project with separate saves. Treat simulation time, displayed frame times and a person's experience separately. Keep the long run opt-in and the short native verification repeatable.

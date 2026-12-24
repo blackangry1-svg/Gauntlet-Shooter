@@ -68,6 +68,10 @@ func configure(s: Node, w: Node, p: Node, d: Node) -> void:
 	state.ammunition_changed.connect(compass.invalidate)
 	world.ending_requested.connect(show_end)
 	director.hit_confirmed.connect(trim.hit)
+	if player.has_signal("bolt_returned"):
+		player.bolt_returned.connect(trim.returned)
+	if player.has_signal("damage_from"):
+		player.damage_from.connect(trim.hurt)
 	director.boss_status.connect(_boss_status)
 	if "--adventure-low-power" in OS.get_cmdline_user_args():
 		_set_quality(0)
@@ -381,6 +385,7 @@ func refresh_floor() -> void:
 	if world == null:
 		return
 	compass.invalidate()
+	trim.hurt(Vector3.ZERO)
 	last_cell = Vector2i(-99, -99)
 	discoveries[state.current_floor] = state.map_seen_cells(state.current_floor)
 	mapped_flags = state.floor_flags(state.current_floor)
@@ -439,6 +444,8 @@ func _process(delta: float) -> void:
 			if state.has_item(id):
 				var tier_text: String = " • Tier " + str(state.tool_level(id)) if id in ["buckler", "tide_charm", "ember_sigil", "gale_mantle", "aether_sight"] else ""
 				text += id.replace("_", " ").capitalize() + tier_text + "\n"
+		if state.has_item("buckler"):
+			text += "\nRaise the buckler just before a bolt hits to return it. Hold guard to soften frontal blows.\n"
 		inventory.text = "CURRENT TASK\n" + _objective() + "\n\n" + _return_notes() + text + "\nFIELD CONTROLS\nE / A   Use    F / X   Heal    Q / LB   Guard\nLeft / right mouse or RB / Y   Attack\nSpace / B   Dodge    C / R3   Jump\nShift / L3   Sprint    1–5 / left, right   Gear\nR / D-pad up   Sight    G / D-pad down   Trail\nPgUp / PgDn or LB / RB   Scroll this page"
 
 func map_reveal_radius() -> int:

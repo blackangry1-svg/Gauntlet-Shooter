@@ -14,6 +14,8 @@ const JUMP_BUFFER: float = 0.12
 var _ground_grace: float = 0.0
 var _jump_buffer: float = 0.0
 signal sight_requested
+signal bolt_returned
+signal damage_from(offset: Vector3)
 
 var state: Node
 var encounters: Node
@@ -45,6 +47,8 @@ var _dodge_time: float = 0.0
 var _invulnerability_time: float = 0.0
 var _dodge_direction: Vector3 = Vector3.ZERO
 var _guard_time: float = 0.0
+var _counter_time := 0.0
+var _counter_lock := 0.0
 var _regen_delay: float = 0.0
 var _attack_time: float = 0.0
 var _attack_duration: float = 0.0
@@ -178,6 +182,11 @@ func _physics_process(delta: float) -> void:
 		if Input.is_action_just_pressed("adventure_next"):
 			state.cycle_weapon(1)
 	is_blocking = state != null and state.has_item("buckler") and Input.is_action_pressed("adventure_guard") and not is_attacking and not is_dodging and not is_guard_broken
+	if not is_blocking:
+		_counter_time = 0.0
+	elif Input.is_action_just_pressed("adventure_guard") and _counter_lock <= 0.0:
+		_counter_time = 0.22
+		_counter_lock = 0.65
 	if Input.is_action_just_pressed("adventure_sight"):
 		sight_requested.emit()
 	if Input.is_action_just_pressed("adventure_dodge"):
@@ -245,6 +254,8 @@ func _advance_combat(delta: float) -> void:
 	_invulnerability_time = maxf(0.0, _invulnerability_time - delta)
 	_dodge_time = maxf(0.0, _dodge_time - delta)
 	_guard_time = maxf(0.0, _guard_time - delta)
+	_counter_time = maxf(0.0, _counter_time - delta)
+	_counter_lock = maxf(0.0, _counter_lock - delta)
 	is_dodging = _dodge_time > 0.0
 	is_guard_broken = _guard_time > 0.0
 	if not _pending_attack.is_empty():
@@ -377,6 +388,22 @@ func attempt_dodge() -> bool:
 	is_dodging = true
 	return true
 
+func try_return_bolt(incoming: Vector3) -> bool:
+	if _dead or not is_blocking or _counter_time <= 0.0 or is_dodging or is_guard_broken or is_riding_gust or _invulnerability_time > 0.0:
+		return false
+	if state == null or not state.has_item("buckler") or stamina < 10.0:
+		return false
+	if camera.global_basis.z.dot(incoming.normalized()) < 0.48:
+		return false
+	_counter_time = 0.0
+	stamina -= 10.0
+	_regen_delay = 0.8
+	hands.parry()
+	state.play_cue("guard")
+	bolt_returned.emit()
+	stats_changed.emit()
+	return true
+
 func take_damage(amount: float, source_position: Vector3 = Vector3.ZERO) -> void:
 	if _dead or amount <= 0.0 or _invulnerability_time > 0.0:
 		return
@@ -400,6 +427,7 @@ func take_damage(amount: float, source_position: Vector3 = Vector3.ZERO) -> void
 			is_blocking = false
 		_regen_delay = 1.0
 	hp = maxf(0.0, hp - received)
+	damage_from.emit(source_position-global_position if source_position != Vector3.ZERO else Vector3.ZERO)
 	if state != null:
 		state.play_cue("hurt")
 	stats_changed.emit()
@@ -536,6 +564,8 @@ func cancel_combat() -> void:
 	_attack_time = 0.0
 	_windup_time = 0.0
 	_guard_time = 0.0
+	_counter_time = 0.0
+	_counter_lock = 0.0
 	_dodge_time = 0.0
 	_invulnerability_time = 0.0
 	velocity = Vector3.ZERO

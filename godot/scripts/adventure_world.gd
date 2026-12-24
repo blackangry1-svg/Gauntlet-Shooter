@@ -16,6 +16,7 @@ const BELLCOURT_POSTERN := Vector2i(7, 6)
 const BELLCOURT_STONE_SPACING := 3.0
 const BELLCOURT_STEP_HEIGHT := 0.6
 
+const Dress = preload("res:/" + "/scripts/dungeon_dress.gd")
 const Archive = preload("res:/" + "/scripts/aether_archive.gd")
 const WindChasm = preload("res:/" + "/scripts/wind_chasm.gd")
 const ForgeLake = preload("res:/" + "/scripts/forge_lake.gd")
@@ -140,6 +141,7 @@ func load_floor(index: int) -> void:
 			_hazard_cells[Maze.cell_key(cell)] = true
 	_build_geometry()
 	_build_landmarks()
+	Dress.decorate(self)
 	for definition in active_spec["features"]:
 		var feature: Node = Feature.new()
 		feature.configure(self, definition)
@@ -347,11 +349,11 @@ func _feature_definitions(spec: Dictionary, index: int) -> Array[Dictionary]:
 	reserved[Maze.cell_key(merchant_cell)] = true
 	var loot_cell: Vector2i = Maze.choose_branch(source_grid, entry, blocked, reserved, 2)
 	var door_rotation: float = PI * 0.5 if gate.x % 2 == 0 else 0.0
-	result.append(_definition(index, "checkpoint", "checkpoint", entry, "Shore fire" if index == 0 else "Rest shrine", Color(0.2, 0.8, 0.7), {"position": cell_to_world_for_floor(entry, index) + Vector3(0.8, 0.3, -0.5)}))
+	result.append(_definition(index, "checkpoint", "checkpoint", entry, "Shore fire" if index == 0 else "Rest shrine", Color(0.2, 0.8, 0.7), {"position": cell_to_world_for_floor(entry, index) + Vector3(2.45, 0.32, 1.95)}))
 	if index < 4:
-		result.append(_definition(index, "lift_up", "lift_up", entry, "Lift to floor " + str(index + 2), Color(0.65, 0.52, 0.95), {"target_floor": index + 1, "position": cell_to_world_for_floor(entry, index) + Vector3(-0.8, 0.55, 0.65)}))
+		result.append(_definition(index, "lift_up", "lift_up", entry, "Lift to floor " + str(index + 2), Color(0.65, 0.52, 0.95), {"target_floor": index + 1, "position": cell_to_world_for_floor(entry, index) + Vector3(-2.6, 0.55, 1.45)}))
 	if index > 0:
-		result.append(_definition(index, "lift_down", "lift_down", entry, "Return to floor " + str(index), Color(0.4, 0.65, 0.9), {"target_floor": index - 1, "position": cell_to_world_for_floor(entry, index) + Vector3(0.8, 0.55, 0.65)}))
+		result.append(_definition(index, "lift_down", "lift_down", entry, "Return to floor " + str(index), Color(0.4, 0.65, 0.9), {"target_floor": index - 1, "position": cell_to_world_for_floor(entry, index) + Vector3(-2.4, 0.55, -1.65)}))
 	var key_kind: String = "water_key" if index == 1 else "key"
 	var key_position: Vector3 = cell_to_world_for_floor(key_cell, index) + (Vector3(0, LAKE_BED_Y + 1.0, 0) if index == 1 else Vector3(0, 0.55, 0))
 	result.append(_definition(index, "floor_key", key_kind, key_cell, str(spec["key"]), Color(1.0, 0.84, 0.15), {"flag": "key_collected", "position": key_position}))
@@ -560,7 +562,10 @@ func _build_geometry() -> void:
 			var cell: Vector2i = Vector2i(x, z)
 			var origin: Vector3 = cell_to_world(cell)
 			if grid[z].substr(x, 1) == "#":
-				var wall_height: float = 1.0 if current_floor == 0 and x < 5 and z < 5 and (x == 0 or z == 0) else stage_wall_height
+				# A continuous collision rim still keeps the hero on the strand.
+				if current_floor == 0 and x < 5 and z < 5 and (x == 0 or z == 0):
+					continue
+				var wall_height: float = stage_wall_height
 				wall_transforms.append(Transform3D(Basis.IDENTITY.scaled(Vector3(cell_size, wall_height, cell_size)), origin + Vector3(0, wall_height * 0.5, 0)))
 			elif not omitted.has(Maze.cell_key(cell)):
 				var transform: Transform3D = Transform3D(Basis.IDENTITY.scaled(Vector3(cell_size, 0.12, cell_size)), origin + Vector3(0, -0.06, 0))
@@ -571,18 +576,19 @@ func _build_geometry() -> void:
 	_multimesh("MazeWalls", wall_transforms, wall_material)
 	_multimesh("MazeFloor", floor_transforms, floor_material)
 	if not sand_transforms.is_empty():
-		_multimesh("ShoreSand", sand_transforms, _material("sand", Color(0.7, 0.57, 0.35)))
+		var tidal := ShaderMaterial.new()
+		tidal.shader = preload("res:/" + "/assets/tidal_sand.gdshader")
+		_multimesh("ShoreSand", sand_transforms, tidal)
 	var wall_runs: int = _collider_runs(Maze.merged_runs(grid, true), stage_wall_height, stage_wall_height * 0.5, "MergedWallPhysics")
 	var floor_runs: int = _collider_runs(Maze.merged_runs(grid, false, omitted), 0.12, -0.06, "MergedFloorPhysics")
 	_stats = {"wall_instances": wall_transforms.size(), "floor_instances": floor_transforms.size() + sand_transforms.size(), "wall_collision_runs": wall_runs, "floor_collision_runs": floor_runs, "wall_batches": 1}
 	if current_floor == 0:
 		_build_bellcourt()
 		_build_earth_skyline()
-		_box_visual("ShoreSea", Vector3(-195, -0.2, -195), Vector3(186, 0.1, 186), _material("sea", Color(0.13, 0.37, 0.5)))
-		var entry: Vector3 = active_spec["entry_spawn"]
-		for i in range(3):
-			var driftwood: MeshInstance3D = _box_visual("Driftwood" + str(i), entry + Vector3(0.5 + i * 0.2, 0.14, -0.9 + i * 0.3), Vector3(0.9, 0.18, 0.22), _material("driftwood", Color(0.36, 0.24, 0.14)))
-			driftwood.rotation.y = float(i) * 0.45
+		var surf := ShaderMaterial.new()
+		surf.shader = preload("res:/" + "/assets/tidal_sand.gdshader")
+		surf.set_shader_parameter("surf", true)
+		_box_visual("ShoreSea", Vector3(-395, -0.08, -395), Vector3(610, 0.1, 610), surf)
 	if current_floor == 1:
 		_build_lake()
 		for key in _hazard_cells:
@@ -632,12 +638,15 @@ func _build_earth_skyline() -> void:
 	var transforms: Array[Transform3D] = []
 	for i in range(24):
 		var angle: float = TAU * float(i) / 24.0
-		var radius: float = 225.0 + float(i % 4) * 8.0
+		var radius: float = 250.0 + float(i % 4) * 16.0
 		var height: float = 12.0 + float((i * 7) % 31)
 		var size_value: Vector3 = Vector3(7.0 + float(i % 3) * 4.0, height, 9.0)
 		var center: Vector3 = Vector3(cos(angle) * radius, height * 0.5 - 1.0, sin(angle) * radius)
 		transforms.append(Transform3D(Basis.IDENTITY.scaled(size_value), center))
 	_multimesh("EarthDistantSkyline", transforms, _material("earth_skyline", Color(0.1, 0.18, 0.16)))
+	var skyline := current_floor_node.get_node("EarthDistantSkyline") as MultiMeshInstance3D
+	skyline.multimesh.mesh = Dress.watchtower()
+	skyline.material_override = null
 	_stats["skyline_instances"] = transforms.size()
 
 func _build_lake() -> void:

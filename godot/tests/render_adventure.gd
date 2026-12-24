@@ -66,6 +66,16 @@ func _run() -> void:
 		return
 	check(not state.has_item("bow") and state.has_item("driftwood"), "shore starts with driftwood only")
 	await _capture("00_shore")
+	if "--coast" in OS.get_cmdline_user_args():
+		var start: Vector3 = game.player.global_position
+		_aim_from(start, start + Vector3(9, 1, -8))
+		await _capture("01_saltwatch")
+		_aim_from(start + Vector3(7.0, 0, 0), start + Vector3(17, 1, 1))
+		await _capture("02_flotsam")
+		_aim_from(start + Vector3(18, 0, 1), start + Vector3(18, 1, 25))
+		await _capture("03_dunes")
+		_write_report(false)
+		return
 	if trial_mode:
 		game.player.camera.rotation.x = 0.55
 		await physics_frame

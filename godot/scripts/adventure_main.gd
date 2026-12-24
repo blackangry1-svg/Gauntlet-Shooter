@@ -62,13 +62,11 @@ func _setup_environment() -> void:
 	var holder := WorldEnvironment.new()
 	environment = Environment.new()
 	environment.background_mode = Environment.BG_COLOR
-	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.15, 0.3, 0.48)
-	sky_material.sky_horizon_color = Color(0.74, 0.79, 0.72)
-	sky_material.ground_bottom_color = Color(0.08, 0.14, 0.18)
-	sky_material.ground_horizon_color = Color(0.52, 0.63, 0.64)
-	sky_material.sun_angle_max = 12.0
+	var sky_material := ShaderMaterial.new()
+	sky_material.shader = preload("res:/" + "/assets/saltwatch.gdshader")
+	sky_material.set_shader_parameter("horizon", load("res:/" + "/assets/biomes/saltwatch_v1.png"))
 	var sky := Sky.new()
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
 	sky.sky_material = sky_material
 	sky.process_mode = Sky.PROCESS_MODE_QUALITY
 	earth_sky = sky
@@ -114,7 +112,7 @@ func _on_floor_built(index: int) -> void:
 			player.rotation.y = atan2(-float(direction.x), -float(direction.y))
 			break
 	player.camera.rotation.x = 0.0
-	if index == 4 and cell == Vector2i(5, 23):
+	if (index == 4 and cell == Vector2i(5, 23)) or (index == 0 and cell == Vector2i(1, 1)):
 		player.rotation.y = -PI * 0.5
 	var spec: Dictionary = world.active_spec
 	var color: Color = spec.get("color", Color(0.25, 0.35, 0.3))
@@ -145,16 +143,19 @@ func _on_floor_built(index: int) -> void:
 	environment.fog_sky_affect = 0.0 if open_sky else 1.0
 	environment.background_color = Color(0.09, 0.065, 0.075) if index == 2 else color.darkened(0.55)
 	environment.fog_light_color = Color(0.28, 0.20, 0.22) if index == 2 else color.lightened(0.2)
+	if index == 0:
+		environment.fog_light_color = Color("b28a7c")
 	if index == 3:
 		environment.fog_light_color = Color(0.52, 0.56, 0.65)
 	if index == 4:
 		environment.fog_density = 0.0043
 		environment.fog_light_color = Color("534772")
 	director.load_floor(index, spec)
-	hud.show_message("Entered " + str(spec.get("name", "the labyrinth")) + ". Find the local key and a return route.")
-	if index == 4 and not state.has_flag(4, "arcane_open"):
-		hud.show_message("The Hall of Witnesses  ·  R or D-pad up reveals the silver road.")
+	hud.notice_time = 0.0
+	hud.timer = 0.0
 	hud.refresh_floor()
+	if index == 0 and not state.has_item("sword"):
+		hud.show_message("Left stick to move    •    RB to strike    •    A to search" if not Input.get_connected_joypads().is_empty() else "WASD move    •    Left click strike    •    E search")
 
 func _travel(index: int) -> void:
 	if not state.change_floor(index):

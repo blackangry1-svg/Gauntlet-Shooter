@@ -27,7 +27,8 @@ func bake(parent: Node, title: String) -> MultiMeshInstance3D:
 		_mat = StandardMaterial3D.new()
 		_mat.vertex_color_use_as_albedo = true
 		_mat.vertex_color_is_srgb = true
-		_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+		_mat.shading_mode = BaseMaterial3D.SHADING_MODE_PER_VERTEX
+		_mat.roughness = 0.92
 		_cube = BoxMesh.new()
 	var batch := MultiMesh.new()
 	batch.transform_format = MultiMesh.TRANSFORM_3D

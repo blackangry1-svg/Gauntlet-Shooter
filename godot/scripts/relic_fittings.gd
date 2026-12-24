@@ -43,7 +43,7 @@ func _bake(kind: String) -> ArrayMesh:
 	metal.vertex_color_use_as_albedo = true
 	metal.vertex_color_is_srgb = true
 	metal.roughness = 0.74
-	if kind in ["key","lost_page","witness_lock","crown","checkpoint"]:
+	if kind in ["key","lost_page","witness_lock","crown"]:
 		metal.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_surface.set_material(metal)
 	_surface.index()

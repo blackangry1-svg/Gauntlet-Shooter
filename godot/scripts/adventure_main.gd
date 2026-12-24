@@ -16,14 +16,37 @@ const DEPTH := [Color("244658"),Color("07252b"),Color("602422"),Color("acb7ef"),
 var sky_floor := -1
 var pending_floor: int = -1
 var state: Node
+var books: CanvasLayer
 
 func _ready() -> void:
 	state = get_tree().root.get_node("Adventure")
 	var legacy: Node = get_tree().root.get_node_or_null("Global")
 	if legacy != null:
 		legacy.process_mode = Node.PROCESS_MODE_DISABLED
+	if state.awaiting_book:
+		books = load("res:/" + "/scripts/journey_books.gd").new()
+		add_child(books)
+		books.chosen.connect(_open_book)
+		books.open(state)
+		Engine.max_fps = 30
+		return
+	_start_adventure()
+
+func _open_book(index: int) -> void:
+	# Retire title input before the same button can use a lever or swing a weapon.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not state.select_book(index):
+		books.retry()
+		return
+	books.queue_free()
+	books = null
+	_start_adventure()
+
+func _start_adventure() -> void:
 	if DisplayServer.get_name() != "headless":
 		Engine.max_fps = 60
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_setup_environment()
 	world = WorldScript.new()
 	world.name = "MazeWorld"

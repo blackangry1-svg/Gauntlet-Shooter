@@ -40,6 +40,7 @@ var save_path: String = "user:/" + "/adventure_v1.json"
 const MAX_RECOVERY_SLOTS: int = 4
 const TRIAL_PROFILES: Array[String] = ["", "water_lake_trial", "fire_lake_trial", "wind_chasm_trial", "aether_trial"]
 var trial_floor: int = 0
+var awaiting_book := false
 var startup_notice: String = ""
 var last_checkpoint_saved := true
 var _save_read_only: bool = false
@@ -56,8 +57,10 @@ var _cue_player: AudioStreamPlayer
 
 func _ready() -> void:
 	_setup_audio()
+	var explicit_save := false
 	for argument: String in OS.get_cmdline_user_args():
 		if argument.begins_with("--adventure-save="):
+			explicit_save = true
 			save_path = argument.trim_prefix("--adventure-save=")
 	var arguments := OS.get_cmdline_user_args()
 	for index: int in range(TRIAL_PROFILES.size() - 1, 0, -1):
@@ -68,7 +71,50 @@ func _ready() -> void:
 			if not (save_path.contains(".codex-local") and save_path.get_file() == trial_name):
 				save_path = "user:/" + "/" + trial_name
 			break
+	if trial_floor == 0 and get_parent() == get_tree().root and name == "Adventure":
+		if "--choose-journey" in arguments or (not explicit_save and DisplayServer.get_name() != "headless"):
+			awaiting_book = true
+			return
 	_open_journey()
+
+# A preview uses the same schema, checksum and backup rules as play. Looking
+# through the books must not create a save or apply a snapshot to the hero.
+func _book_path(index: int) -> String:
+	if index == 0:
+		return save_path
+	return save_path.get_basename() + "_book" + str(index+1) + ".json"
+
+func _recovery_path(original: String, number: int) -> String:
+	if number == 0:
+		return original
+	return original + ".recovery" + ("-" + str(number) if number > 1 else "")
+
+func preview_book(index: int) -> Dictionary:
+	if not awaiting_book or index < 0 or index >= 3:
+		return {}
+	var original := _book_path(index)
+	for slot in range(MAX_RECOVERY_SLOTS + 1):
+		var path := _recovery_path(original,slot)
+		var diagnostic := {}
+		for candidate: String in [path,path+".bak"]:
+			var data := _decode_save(candidate, diagnostic)
+			if diagnostic.has("io_error"):
+				return {"status":"unavailable"}
+			if diagnostic.has("newer_schema"):
+				break
+			if not data.is_empty():
+				return {"status":"continue", "level":data.hero_level, "floor":data.current_floor, "heart":data.items.has("tower_heart"), "recovered":slot>0 or candidate != path}
+		if not FileAccess.file_exists(path) and not FileAccess.file_exists(path+".bak"):
+			return {"status":"new" if slot == 0 else "recovery"}
+	return {"status":"unavailable"}
+
+func select_book(index: int) -> bool:
+	if not awaiting_book or preview_book(index).get("status","unavailable") == "unavailable":
+		return false
+	save_path = _book_path(index)
+	awaiting_book = false
+	_open_journey()
+	return true
 
 func _open_journey() -> void:
 	var original_path: String = save_path
@@ -77,7 +123,7 @@ func _open_journey() -> void:
 	_save_read_only = false
 	for recovery_index: int in range(MAX_RECOVERY_SLOTS + 1):
 		if recovery_index > 0:
-			save_path = original_path + ".recovery" + ("-" + str(recovery_index) if recovery_index > 1 else "")
+			save_path = _recovery_path(original_path,recovery_index)
 			startup_notice = reason + " Original files preserved. Using " + save_path.get_file() + "."
 		var diagnostic: Dictionary = {}
 		if load_game(diagnostic):
@@ -671,7 +717,7 @@ func _decode_save(path: String, diagnostic: Dictionary = {}) -> Dictionary:
 	return _normalize_snapshot(data)
 
 func save_game() -> bool:
-	if _save_read_only or save_path.is_empty():
+	if awaiting_book or _save_read_only or save_path.is_empty():
 		return false
 	var absolute_path: String = ProjectSettings.globalize_path(save_path)
 	if DirAccess.make_dir_recursive_absolute(absolute_path.get_base_dir()) != OK:

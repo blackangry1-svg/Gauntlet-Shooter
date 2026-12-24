@@ -9,6 +9,8 @@ const FireFittings = preload("res:/" + "/scripts/fire_fittings.gd")
 const WindFittings = preload("res:/" + "/scripts/wind_fittings.gd")
 const WindBridge = preload("res:/" + "/scripts/wind_bridge.gd")
 
+const Forge = preload("res:/" + "/scripts/inga_forge.gd")
+var smith: Forge
 var fire_bridge: FireBridge
 var world: Node
 var data: Dictionary = {}
@@ -33,7 +35,9 @@ func configure(owner_world: Node, definition: Dictionary) -> void:
 		size = Vector3(1.22,1.0,0.86)
 	elif kind == "key":
 		size = Vector3(0.8,1.24,0.8)
-	elif kind in ["checkpoint","lever","merchant","lift_down","lift_up","exit"]:
+	elif kind == "merchant":
+		size = Vector3(1.12,2.05,1.12)
+	elif kind in ["checkpoint","lever","lift_down","lift_up","exit"]:
 		size = Vector3(0.86,1.44,0.86)
 	elif kind in ["secret_staff","secret_spear"]:
 		size = Vector3(1.2,1.75,0.65)
@@ -60,6 +64,8 @@ func configure(owner_world: Node, definition: Dictionary) -> void:
 	var shape: BoxShape3D = BoxShape3D.new()
 	shape.size = size
 	collider.shape = shape
+	if kind == "merchant":
+		collider.position.y = 1.025-position.y
 	add_child(collider)
 	visual = MeshInstance3D.new()
 	var mesh: BoxMesh = BoxMesh.new()
@@ -79,7 +85,13 @@ func configure(owner_world: Node, definition: Dictionary) -> void:
 	visual.material_override = material
 	visual.visibility_range_end = 38.0
 	add_child(visual)
-	if kind in Relics.TYPES:
+	if kind == "merchant":
+		smith = Forge.new()
+		smith.position.y = -position.y
+		smith.build()
+		add_child(smith)
+		visual.hide()
+	elif kind in Relics.TYPES:
 		visual.mesh = Relics.model(kind)
 		visual.material_override = null
 		visual.visibility_range_end = 0.0 if kind in ["gate","shortcut","arcane_gate"] else (85.0 if kind in ["key","witness_lock","lost_page"] else 50.0)
@@ -170,6 +182,10 @@ func refresh() -> void:
 		collision_layer = 8 if not done else 0
 	else:
 		collision_layer = 9 if blocking else 8
+	if kind == "merchant":
+		smith.fetters.visible = not done
+		label.position.y = 2.27-position.y
+		label.text = "Inga’s Forge" if done else "Inga  •  Bound in iron"
 	if kind == "lost_page":
 		visual.visible = world.archive.lit and not done
 		collision_layer = 8 if visual.visible else 0
@@ -222,7 +238,7 @@ func prompt() -> String:
 		"crown": return "Return the Tower Heart" if state.has_item("tower_heart") else "The Magister still holds the Heart"
 		"secret_staff": return "Burn the sealed roots with a staff shot" if state.has_item("aether_sight") else "Ancient root ward: Aether Sight reveals its seal"
 		"secret_spear": return "Strike the grate mechanism with the spear" if state.has_item("aether_sight") else "Ancient grate ward: Aether Sight reveals its seal"
-		"merchant": return "Free the imprisoned smith" if not state.has_flag(world.current_floor, "merchant_free") else "Browse weapon and relic upgrades"
+		"merchant": return "Break Inga’s binding" if not state.has_flag(world.current_floor, "merchant_free") else "Visit Inga’s forge"
 		"water_key": return "Recover the submerged Tide Key"
 		"key": return "Take the " + str(data.label)
 		"chest": return "Claim the sword and buckler"
@@ -400,7 +416,7 @@ func interact(player: Node) -> void:
 		"merchant":
 			if not state.has_flag(world.current_floor, "merchant_free"):
 				state.set_flag(world.current_floor, "merchant_free")
-				world.notify("The smith is free. Speak again to browse weapon and relic upgrades.")
+				world.notify("Inga is free. Speak to her again to improve your gear.")
 			elif not world.merchant_requested.get_connections().is_empty():
 				world.merchant_requested.emit()
 			else:

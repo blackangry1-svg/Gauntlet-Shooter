@@ -11,7 +11,7 @@ $classCache = Join-Path $projectRoot '.godot\global_script_class_cache.cfg'
 $prepared = Test-Path -LiteralPath $classCache -PathType Leaf
 if ($prepared -and -not $Editor) {
     $importRoot = Join-Path $projectRoot '.godot\imported'
-    foreach ($asset in @('witnesses_v1.png', 'magister_of_glass.png', 'saltwatch_v1.png')) {
+    foreach ($asset in @('witnesses_v1.png', 'magister_of_glass.png', 'saltwatch_v1.png', 'crown_v1.png', 'inga_forge_v1.png')) {
         if (-not (Get-ChildItem -LiteralPath $importRoot -Filter "$asset-*.ctex" -File -ErrorAction SilentlyContinue | Select-Object -First 1)) {
             $prepared = $false
             break

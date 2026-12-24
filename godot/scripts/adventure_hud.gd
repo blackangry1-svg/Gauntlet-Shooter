@@ -52,6 +52,7 @@ var show_fps: bool = false
 var shop: PanelContainer
 var shop_list: VBoxContainer
 var shop_title: Label
+var smith_advice: Label
 var save_status: Label
 var _quit_pending: bool = false
 var refuge: PanelContainer
@@ -202,8 +203,16 @@ func _ready() -> void:
 	shop_title.add_theme_font_override("font",Trim.book())
 	shop_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	shop_column.add_child(shop_title)
+	smith_advice = Label.new()
+	smith_advice.custom_minimum_size = Vector2(412,47)
+	smith_advice.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	smith_advice.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	smith_advice.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	smith_advice.add_theme_font_size_override("font_size",14)
+	smith_advice.add_theme_color_override("font_color",Color("ecd399"))
+	shop_column.add_child(smith_advice)
 	var shop_scroll := ScrollContainer.new()
-	shop_scroll.custom_minimum_size = Vector2(436, 326)
+	shop_scroll.custom_minimum_size = Vector2(436, 276)
 	shop_scroll.follow_focus = true
 	shop_column.add_child(shop_scroll)
 	shop_list = VBoxContainer.new()
@@ -616,6 +625,7 @@ func _refresh_shop() -> void:
 	for child in shop_list.get_children():
 		shop_list.remove_child(child)
 		child.queue_free()
+	smith_advice.text = preload("res:/" + "/scripts/inga_forge.gd").ADVICE[state.current_floor]
 	shop_title.text = "Inga’s Forge    •    " + str(state.souls) + " Embers"
 	for id: String in ["driftwood", "sword", "bow", "staff", "spear", "buckler", "tide_charm", "ember_sigil", "gale_mantle", "aether_sight"]:
 		if not state.has_item(id):

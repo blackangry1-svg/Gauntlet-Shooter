@@ -17,6 +17,9 @@ class TrialState extends Node:
 	var equipped_weapon: String = "driftwood"
 	var save_calls: int = 0
 	var restock_calls: int = 0
+	var cues: Array[String] = []
+	func play_cue(sound_id: String) -> void:
+		cues.append(sound_id)
 	func has_item(id: String) -> bool:
 		return items.has(id)
 	func acquire_item(id: String) -> void:
@@ -173,6 +176,7 @@ func _run() -> void:
 	expect(state.has_item("sword") and state.has_item("buckler"), "ray interaction rewards weapon chest")
 	_interact_from_ray(world, hero, "floor_key")
 	expect(state.has_flag(0, "key_collected"), "ray interaction acquires local key")
+	expect(state.cues.has("pickup"), "the key gives pickup feedback")
 	_interact_from_ray(world, hero, "key_gate")
 	await physics_frame
 	expect(state.has_flag(0, "gate_open"), "ray interaction opens key gate")
@@ -210,7 +214,7 @@ func _run() -> void:
 		world.load_floor(index)
 		await process_frame
 		await physics_frame
-		var wide: bool = index in [1, 2, 3]
+		var wide: bool = index in [1, 2, 3, 4]
 		expect(world.cell_size == (9.0 if wide else 3.0) and world.get_floor_metrics(index)["wall_height"] == (5.4 if wide else 3.2), "floor" + str(index) + " independent corridor metrics")
 		expect(world.get_floor_spec(index) == original_specs[index - 1], "floor" + str(index) + " indexed descriptors unchanged after switching")
 		var gate_size := Vector3(8.9, 5.4, 0.5) if wide else Vector3(2.9, 2.7, 0.36)

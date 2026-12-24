@@ -136,6 +136,8 @@ func refresh() -> void:
 	var kind: String = str(data["kind"])
 	var done: bool = _done()
 	var blocking: bool = kind in ["gate", "shortcut", "bridge", "wind_gate", "arcane_gate", "dive_hatch"]
+	if kind == "arcane_gate":
+		done = world.archive.lit or world.archive.bound
 	if kind == "dive_hatch":
 		done = false
 	if fire_bridge != null:
@@ -154,17 +156,20 @@ func refresh() -> void:
 		collision_layer = 8 if not done else 0
 	else:
 		collision_layer = 9 if blocking else 8
+	if kind == "lost_page":
+		visual.visible = world.archive.lit and not done
+		collision_layer = 8 if visual.visible else 0
 	if kind == "bridge_lever":
 		visual.rotation.z = -0.62 if done else 0.0
 	visual.visible = visual.visible and kind != "dive_hatch"
-	label.visible = label.visible and kind not in ["dive_hatch", "dive_station", "return_bubble", "lake_winch", "water_key", "bridge_lever", "fire_winch", "fire_quiver", "gust_vane", "wind_winch"]
+	label.visible = label.visible and kind not in ["dive_hatch", "dive_station", "return_bubble", "lake_winch", "water_key", "bridge_lever", "fire_winch", "fire_quiver", "gust_vane", "wind_winch", "arcane_gate", "lost_page", "witness_lock", "crown"]
 
 func prompt() -> String:
 	var kind: String = str(data["kind"])
 	var state: Node = _state()
 	if state == null:
 		return ""
-	if _done() and kind in ["key", "water_key", "chest", "loot", "secret_staff", "secret_spear", "gate", "shortcut", "bridge", "wind_gate", "arcane_gate"]:
+	if _done() and kind in ["key", "water_key", "chest", "loot", "secret_staff", "secret_spear", "gate", "shortcut", "bridge", "wind_gate", "lost_page"]:
 		return ""
 	match kind:
 		"checkpoint": return "Rest: heal, refill arrows and charges, save checkpoint"
@@ -194,7 +199,13 @@ func prompt() -> String:
 			return "Ride the amber return gust" if str(data["id"]).begins_with("gust_return_") else "Ride the blue gust to the next landing"
 		"wind_winch": return "The return bridge is down" if _done() else "Lower the bridge back to the east bank"
 		"wind_gate": return "Use Gale Mantle to still the wind" if state.has_item("gale_mantle") else "The Gale Mantle is required"
-		"arcane_gate": return "Reveal the true passage" if state.has_item("aether_sight") else "Aether Sight is required"
+		"arcane_gate": return "Part the stacks with Aether Sight" if state.has_item("aether_sight") else "Aether Sight is required"
+		"lost_page": return "Read the page the Magister tore out"
+		"witness_lock":
+			if _done():
+				return "The King's Road is bound"
+			return "Anchor the return bridge" if state.has_flag(4, "key_collected") else "Find the Witness Key on the silver path"
+		"crown": return "Return the Tower Heart" if state.has_item("tower_heart") else "The Magister still holds the Heart"
 		"secret_staff": return "Burn the sealed roots with a staff shot" if state.has_item("aether_sight") else "Ancient root ward: Aether Sight reveals its seal"
 		"secret_spear": return "Strike the grate mechanism with the spear" if state.has_item("aether_sight") else "Ancient grate ward: Aether Sight reveals its seal"
 		"merchant": return "Free the imprisoned smith" if not state.has_flag(world.current_floor, "merchant_free") else "Browse weapon and relic upgrades"
@@ -239,7 +250,8 @@ func interact(player: Node) -> void:
 				state.play_cue("pickup")
 				world.notify("Tide Key recovered. Ride the west-bank current to the sluice winch.")
 			else:
-				world.notify("Floor key recovered.")
+				state.play_cue("pickup")
+				world.notify("Witness Key claimed. Bind the road on the eastern bank." if world.current_floor == 4 else str(data.label) + " recovered.")
 		"gate":
 			if state.has_flag(world.current_floor, "key_collected"):
 				state.set_flag(world.current_floor, "gate_open")
@@ -310,8 +322,35 @@ func interact(player: Node) -> void:
 			state.set_flag(3, "shortcut_open")
 			state.play_cue("bell")
 			world.notify("The bridge lowers. The dry return to the east bank is open.")
-		"wind_gate", "arcane_gate":
-			var item: String = "gale_mantle" if kind == "wind_gate" else "aether_sight"
+		"arcane_gate":
+			if not world.archive.lit and not world.archive.bound:
+				world.toggle_sight(player)
+		"lost_page":
+			if world.archive.lit and not _done() and _within_reach(player):
+				state.souls = mini(1000000000, state.souls + 120)
+				state.set_flag(4, "lost_page")
+				state.play_cue("pickup")
+				world.notify("The lost page  ·  ‘I promised the sea I would bring you home.’  +120 Embers")
+		"witness_lock":
+			if _done():
+				return
+			if not state.has_flag(4, "key_collected") or not state.has_flag(4, "arcane_open"):
+				world.notify("Walk the silver path and bring the Witness Key.")
+				return
+			if not _within_reach(player) or world.world_to_cell(player.global_position) != data.cell or not player.is_on_floor():
+				world.notify("Stand on the eastern bank to anchor the road.")
+				return
+			state.set_flag(4, "archive_bound")
+			state.play_cue("bell")
+			world.notify("The King's Road holds. Gold leads home, the north stair leads to the gate.")
+		"crown":
+			if _within_reach(player) and state.has_flag(4, "boss_defeated") and state.has_item("tower_heart"):
+				state.set_flag(4, "dawn")
+				world.ending_requested.emit()
+			else:
+				world.notify("Only the Tower Heart can break the glass.")
+		"wind_gate":
+			var item: String = "gale_mantle"
 			if state.has_item(item):
 				state.set_flag(world.current_floor, str(data["flag"]))
 			else:

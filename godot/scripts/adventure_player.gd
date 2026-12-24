@@ -13,6 +13,8 @@ const JUMP_GRACE: float = 0.09
 const JUMP_BUFFER: float = 0.12
 var _ground_grace: float = 0.0
 var _jump_buffer: float = 0.0
+signal sight_requested
+
 var state: Node
 var hp: float = 120.0
 var max_hp: float = 120.0
@@ -98,7 +100,7 @@ func _setup_inputs() -> void:
 		"adventure_forward": [KEY_W, KEY_UP], "adventure_back": [KEY_S, KEY_DOWN],
 		"adventure_left": [KEY_A, KEY_LEFT], "adventure_right": [KEY_D, KEY_RIGHT],
 		"adventure_jump": [KEY_C, KEY_J], "adventure_dodge": [KEY_SPACE], "adventure_guard": [KEY_Q],
-		"adventure_interact": [KEY_E], "adventure_heal": [KEY_F],
+		"adventure_interact": [KEY_E], "adventure_heal": [KEY_F], "adventure_sight": [KEY_R],
 		"adventure_sprint": [KEY_SHIFT], "adventure_previous": [KEY_BRACKETLEFT],
 		"adventure_next": [KEY_BRACKETRIGHT]
 	}
@@ -119,6 +121,7 @@ func _setup_inputs() -> void:
 	_bind_button("adventure_jump", JOY_BUTTON_RIGHT_STICK)
 	_bind_button("adventure_interact", JOY_BUTTON_A)
 	_bind_button("adventure_heal", JOY_BUTTON_X)
+	_bind_button("adventure_sight", JOY_BUTTON_DPAD_UP)
 	_bind_button("adventure_previous", JOY_BUTTON_DPAD_LEFT)
 	_bind_button("adventure_next", JOY_BUTTON_DPAD_RIGHT)
 	_bind_button("adventure_sprint", JOY_BUTTON_LEFT_STICK)
@@ -169,6 +172,8 @@ func _physics_process(delta: float) -> void:
 		if Input.is_action_just_pressed("adventure_next"):
 			state.cycle_weapon(1)
 	is_blocking = state != null and state.has_item("buckler") and Input.is_action_pressed("adventure_guard") and not is_attacking and not is_dodging and not is_guard_broken
+	if Input.is_action_just_pressed("adventure_sight"):
+		sight_requested.emit()
 	if Input.is_action_just_pressed("adventure_dodge"):
 		attempt_dodge()
 	if Input.is_action_just_pressed("adventure_light"):

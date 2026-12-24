@@ -37,7 +37,7 @@ var hero_attributes: Dictionary = {"strength": 5, "dexterity": 5, "focus": 5}
 var _legacy_attunement: Dictionary = {}
 var save_path: String = "user:/" + "/adventure_v1.json"
 const MAX_RECOVERY_SLOTS: int = 4
-const TRIAL_PROFILES: Array[String] = ["", "water_lake_trial", "fire_lake_trial", "wind_chasm_trial"]
+const TRIAL_PROFILES: Array[String] = ["", "water_lake_trial", "fire_lake_trial", "wind_chasm_trial", "aether_trial"]
 var trial_floor: int = 0
 var startup_notice: String = ""
 var last_checkpoint_saved := true
@@ -106,12 +106,20 @@ func _begin_elemental_trial(floor_index: int) -> void:
 		defeat_boss(1)
 		level_up("dexterity")
 		equip_weapon("bow")
-	if floor_index == 3:
+	if floor_index >= 3:
 		defeat_boss(2)
 		level_up("strength")
 		equip_weapon("spear")
+	if floor_index == 4:
+		defeat_boss(3)
+		level_up("focus")
+		acquire_item("sun_seal")
+		acquire_item("moon_seal")
+		set_flag(0, "sun_secret")
+		set_flag(2, "moon_secret")
+		equip_weapon("staff")
 	change_floor(floor_index)
-	set_checkpoint(floor_index, Vector2i(1, 1))
+	set_checkpoint(floor_index, Vector2i(5, 23) if floor_index == 4 else Vector2i(1, 1))
 	auto_save_enabled = resume_autosave
 	_changed(true)
 

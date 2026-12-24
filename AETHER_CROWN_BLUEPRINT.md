@@ -1,0 +1,27 @@
+# The Unwritten Crown
+
+## Audit and intent
+
+On the Wind baseline, the final floor still uses three-metre passages. Two doors overlap at the last key gate. The Sight relic resolves a prompt but reveals no actual walkable path. The chart shows only a tiny explored corner of the full grid. Stock solids stand in for weapons, guardians and many objects. The capture runner shows a save failure on a staged later floor. Trace that failure in isolation before changing save behavior. Check late builds against every stat-locked puzzle, ammunition costs and death recovery. Measure real play and dense encounters on the installed Intel graphics.
+
+## From the shore to the last page
+
+Keep the five source mazes, one hero, combat controls, earned upgrades, old schema and personal files. Each floor is still an exploration loop. Clarify what the landmarks, keys, rest points, discoveries and guardian rewards do. Reduce long empty stretches using the existing sleeping encounter budget. Sharpen attack and hit feedback, readable prompts and first-person weapon poses. Keep keyboard and gamepad paths. Use a coherent dark metal, gilt and jewel interface with a legible local chart, expanded journal and unobtrusive route help. Give the final victory a playable resolution and let the player return.
+
+## The Hall of Witnesses
+
+Apply a runtime overlay to the Unwritten Labyrinth. Its corridors have nine metres of clearance and 5.4-metre walls. Beyond two false walls in the approach, open a 99 by 81 metre archive above a night sky. Use a suspended brass orrery, towering shelves, a broken throne, silver script and separated islands to give the void scale. An inscription introduces the lens. R or D-pad up toggles Aether Sight when earned. There is no ammunition cost. A revealed road bends between islands through the original Witness Key. Include an optional discovery off the main route. Loss of footing returns the hero to the last sound landing. Refuse unsafe dismissal over a bridge.
+
+An east-bank mechanism anchors a direct permanent causeway. Its saved flag is independent of the post-key lever and return gate by the refuge. Retain the original key and seal checks, give the Magister room to fight among passages and keep the last exit tied to victory. The Aether trial uses a separate, resumable profile with legitimately seeded prior victories, seals and suitable stats. The campaign still requires the return trips to Earth and Fire.
+
+## Runtime contracts
+
+World owns the overlay and its lifecycle. Change visuals, hero collision, map and navigation together on state transitions. Enemies must respect the void, false walls, gates and refuge. Use batched static geometry, bounded shader effects, shared materials, cached paths, awake caps and the existing projectile limits. Keep the lens transient and migrate earned routes without disturbing existing saves. Preserve checkpoint positions only where safe. Avoid disk writes in repeated combat work while keeping progression durable.
+
+Use the reviewed local source art, including the second shield, and keep the source files intact. Verify masks, connected components and cell bounds before canonical transparent extraction. Validate a live vertical slice before extending the roster. Keep fallback geometry where extraction fails review. Animation follows gameplay states and never changes hitboxes or recovery timing.
+
+## Acceptance
+
+Prove the unassisted gap, full physical Sight route, pickup, refusal to toggle in mid-crossing, fall recovery, side discovery, east-only lock, shorter walk back, save reload and old flag handling. Verify closed/open collision and enemy routing, chart states, input, full campaign and completion. Run the native validator and integrated suites on isolated paths. Check in-engine images of the opening, encounter tells, interface and all new mechanics. Measure warmed frames with both presets and report limitations. Compare player file hashes before and after. Record changes, verification and residual risks in the handoff. Publish a reviewable branch and verify the downloadable source against its commit.
+
+The local packer supplies a text sidecar and a relative gateway tile path. The tile was not accessible in this session. Bounded structured inspection, native tests and rendered captures provide independent evidence.

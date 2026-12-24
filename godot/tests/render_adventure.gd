@@ -29,10 +29,13 @@ func _run() -> void:
 		push_error("Capture requires an isolated adventure save")
 		quit(1)
 		return
+	var capture_archive := "--aether-capture" in OS.get_cmdline_user_args()
 	var capture_wind: bool = "--wind-chasm-capture" in OS.get_cmdline_user_args()
 	var capture_fire: bool = "--fire-lake-capture" in OS.get_cmdline_user_args()
 	var capture_lake: bool = "--water-lake-capture" in OS.get_cmdline_user_args()
-	if capture_wind or capture_fire or capture_lake:
+	if capture_archive:
+		state._begin_elemental_trial(4)
+	elif capture_wind or capture_fire or capture_lake:
 		state._begin_elemental_trial(3 if capture_wind else (2 if capture_fire else 1))
 	else:
 		state.new_game()
@@ -48,6 +51,10 @@ func _run() -> void:
 		check(Engine.max_fps == 45 and is_equal_approx(root.scaling_3d_scale, 0.6), "low power applies45FPS and60percent rendering")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	check(game.player.state == state, "single hero shares adventure state")
+	if capture_archive:
+		await _capture_archive()
+		_write_report(false)
+		return
 	if capture_wind or capture_fire or capture_lake:
 		if capture_wind:
 			await _capture_wind_chasm()
@@ -76,9 +83,14 @@ func _run() -> void:
 	state.add_ammo("bow", 30)
 	state.add_ammo("staff", 12)
 	for index: int in range(1 if low_power or trial_mode else 5):
-		state.current_floor = index
+		if index > 0:
+			state.defeat_boss(index - 1)
+			check(state.change_floor(index), "guardian admits the render party to floor %d" % (index + 1))
+			await game.world.floor_built
+		else:
+			game.world.load_floor(index)
 		state.set_flag(index, "hidden_guardian_awake", true)
-		game.world.load_floor(index)
+		check(state.save_game(), "render checkpoint is a valid campaign save on floor %d" % (index + 1))
 		await process_frame
 		await physics_frame
 		await physics_frame
@@ -180,7 +192,7 @@ func _run() -> void:
 
 func _write_report(trial_mode: bool) -> void:
 	var file := FileAccess.open(output_dir.path_join("render_performance.json"), FileAccess.WRITE)
-	file.store_string(JSON.stringify({"schema": 1, "render_driver": ProjectSettings.get_setting("rendering/renderer/rendering_method"), "render_scale": root.scaling_3d_scale, "frame_cap": Engine.max_fps, "low_power": low_power, "earth_width_trial": trial_mode, "wind_chasm_capture": "--wind-chasm-capture" in OS.get_cmdline_user_args(), "fire_lake_capture": "--fire-lake-capture" in OS.get_cmdline_user_args(), "water_lake_capture": "--water-lake-capture" in OS.get_cmdline_user_args(), "gpu": RenderingServer.get_video_adapter_name(), "processor": OS.get_processor_name(), "sky_background_mode": game.environment.background_mode, "sky_material": str(game.environment.sky.sky_material.get_class()), "window": str(root.size), "failures": failures, "floors": reports, "note": "Scripted local rendering and bounded combat sample; physical user input not certified."}, "\t"))
+	file.store_string(JSON.stringify({"schema": 1, "render_driver": ProjectSettings.get_setting("rendering/renderer/rendering_method"), "render_scale": root.scaling_3d_scale, "frame_cap": Engine.max_fps, "low_power": low_power, "earth_width_trial": trial_mode, "archive_capture": "--aether-capture" in OS.get_cmdline_user_args(), "wind_chasm_capture": "--wind-chasm-capture" in OS.get_cmdline_user_args(), "fire_lake_capture": "--fire-lake-capture" in OS.get_cmdline_user_args(), "water_lake_capture": "--water-lake-capture" in OS.get_cmdline_user_args(), "gpu": RenderingServer.get_video_adapter_name(), "processor": OS.get_processor_name(), "sky_background_mode": game.environment.background_mode, "sky_material": str(game.environment.sky.sky_material.get_class()), "window": str(root.size), "failures": failures, "floors": reports, "note": "Scripted local rendering and bounded combat sample; physical user input not certified."}, "\t"))
 	file.close()
 	print("RENDER_REPORT " + output_dir.path_join("render_performance.json"))
 	quit(0 if failures == 0 else 1)
@@ -190,7 +202,7 @@ func _capture(id: String) -> void:
 	RenderingServer.force_draw()
 	var pixels: Image = root.get_texture().get_image()
 	check(not pixels.is_empty(), "render image " + id)
-	pixels.save_png(output_dir.path_join(id + ".png"))
+	check(pixels.save_png(output_dir.path_join(id + ".png")) == OK, "write image " + id)
 
 func _sample(index: int) -> void:
 	game.director.stress_awake = true
@@ -269,6 +281,56 @@ func _aim_at(target: Vector3) -> void:
 	var direction: Vector3 = (target - game.player.camera.global_position).normalized()
 	game.player.rotation.y = atan2(-direction.x, -direction.z)
 	game.player.camera.rotation.x = asin(clampf(direction.y, -1.0, 1.0))
+
+func _capture_archive() -> void:
+	var world: Node = game.world
+	var hero: CharacterBody3D = game.player
+	var west: Vector3 = world.cell_to_world(world.Archive.WEST)
+	var east: Vector3 = world.cell_to_world(world.Archive.EAST)
+	var eye := west + Vector3(1.2, 0.06, 0.1)
+	check(world.current_floor == 4 and world.cell_size == 9.0, "trial loads wide Aether")
+	await _capture("10_veil")
+	game.hud.notice_time = 0
+	_aim_from(eye, Vector3(44, 4, 72))
+	await physics_frame
+	await _capture("11_hall")
+	world.toggle_sight(hero)
+	game.hud.notice_time = 0
+	await physics_frame
+	await _capture("12_revealed")
+	_aim_from(Vector3(17.3,0.08,54), Vector3(22,0.4,83))
+	await physics_frame
+	await _capture("13_silver")
+	var key: Node = world.get_feature("floor_key")
+	_aim_from(key.global_position + Vector3(-3, -0.48, 0), key.global_position)
+	await physics_frame
+	await _capture("14_key")
+	hero.interact()
+	check(state.has_flag(4, "key_collected"), "take key through the camera ray")
+	var lock: Node = world.get_feature("witness_lock")
+	_aim_from(east + Vector3(-0.8, 0.02, 0.08), lock.global_position)
+	await physics_frame
+	await physics_frame
+	await physics_frame
+	hero.interact()
+	check(state.has_flag(4, "archive_bound"), "east bank binds the road")
+	world.toggle_sight(hero)
+	game.hud.notice_time = 0
+	_aim_from(east + Vector3(-1.0, 0.08, -0.8), west + Vector3(0, -3, 0))
+	await physics_frame
+	await _capture("15_causeway")
+	if "--views-only" in OS.get_cmdline_user_args():
+		return
+	world.toggle_sight(hero)
+	_aim_from(eye, Vector3(44, 4, 72))
+	await _sample(4)
+	reports[-1]["scene"] = "illuminated crossing"
+	var target: Vector3 = world.active_spec.boss_spawn
+	_aim_from(target + Vector3(10, 0.08, 0), target + Vector3.UP * 2.2)
+	await physics_frame
+	await _capture("16_magister")
+	await _sample(4)
+	reports[-1]["scene"] = "magister"
 
 func _capture_water_lake() -> void:
 	check(state.current_floor == 1 and state.has_item("tide_charm"), "Water trial reaches the lake floor with its Earth reward")

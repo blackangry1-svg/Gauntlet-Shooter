@@ -12,6 +12,7 @@ var hud
 var environment: Environment
 var earth_sky: Sky
 var wind_sky: Sky
+var archive_sky: Sky
 var pending_floor: int = -1
 var state: Node
 
@@ -49,6 +50,8 @@ func _ready() -> void:
 	director.message.connect(hud.show_message)
 	state.floor_changed.connect(_request_floor)
 	player.died.connect(_on_died)
+	player.sight_requested.connect(world.toggle_sight.bind(player))
+	world.chart_changed.connect(hud._mark_landmarks_dirty)
 	_load_floor(state.current_floor)
 	if not state.startup_notice.is_empty():
 		hud.show_message(state.startup_notice)
@@ -110,6 +113,9 @@ func _on_floor_built(index: int) -> void:
 		if world.is_walkable(cell + direction):
 			player.rotation.y = atan2(-float(direction.x), -float(direction.y))
 			break
+	player.camera.rotation.x = 0.0
+	if index == 4 and cell == Vector2i(5, 23):
+		player.rotation.y = -PI * 0.5
 	var spec: Dictionary = world.active_spec
 	var color: Color = spec.get("color", Color(0.25, 0.35, 0.3))
 	if index == 3 and wind_sky == null:
@@ -120,7 +126,16 @@ func _on_floor_built(index: int) -> void:
 		wind_sky.process_mode = Sky.PROCESS_MODE_QUALITY
 		wind_sky.sky_material = material
 	environment.sky = wind_sky if index == 3 else earth_sky
-	var open_sky: bool = index in [0, 3]
+	if index == 4:
+		if archive_sky == null:
+			var heavens := ShaderMaterial.new()
+			heavens.shader = preload("res:/" + "/assets/aether_sky.gdshader")
+			archive_sky = Sky.new()
+			archive_sky.sky_material = heavens
+			archive_sky.process_mode = Sky.PROCESS_MODE_QUALITY
+			archive_sky.radiance_size = Sky.RADIANCE_SIZE_32
+		environment.sky = archive_sky
+	var open_sky: bool = index in [0, 3, 4]
 	environment.background_mode = Environment.BG_SKY if open_sky else Environment.BG_COLOR
 	environment.fog_density = 0.0035 if index == 0 else 0.016
 	if index == 1 or index == 2:
@@ -132,8 +147,13 @@ func _on_floor_built(index: int) -> void:
 	environment.fog_light_color = Color(0.28, 0.20, 0.22) if index == 2 else color.lightened(0.2)
 	if index == 3:
 		environment.fog_light_color = Color(0.52, 0.56, 0.65)
+	if index == 4:
+		environment.fog_density = 0.0043
+		environment.fog_light_color = Color("534772")
 	director.load_floor(index, spec)
 	hud.show_message("Entered " + str(spec.get("name", "the labyrinth")) + ". Find the local key and a return route.")
+	if index == 4 and not state.has_flag(4, "arcane_open"):
+		hud.show_message("The Hall of Witnesses  ·  R or D-pad up reveals the silver road.")
 	hud.refresh_floor()
 
 func _travel(index: int) -> void:

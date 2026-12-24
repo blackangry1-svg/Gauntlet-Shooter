@@ -406,7 +406,19 @@ func _objective() -> String:
 		return "Gale Mantle • Steer with A/D or the left stick. The current carries you forward."
 	var floor: int = state.current_floor
 	if state.has_item("tower_heart"):
-		return "The tower heart is restored. Every floor remains open for missed secrets and upgrades."
+		return "Dawn returns. Every refuge remains open." if state.has_flag(4, "dawn") else "Carry the Tower Heart to the northern crown of the Unwritten Labyrinth."
+	if floor == 4:
+		if not state.has_flag(4, "key_collected"):
+			if world.archive != null and world.archive.lit:
+				return "Follow the silver path to the Witness Key. Look for a lost page to the south."
+			return "R or D-pad up  ·  Use Aether Sight at the false walls and the starry abyss."
+		if not state.has_flag(4, "archive_bound") and not state.has_flag(4, "gate_open"):
+			return "Bind the golden shortcut at the eastern bank with the Witness Key."
+		if not state.has_flag(4, "gate_open"):
+			return "Follow the north stair to the Witness Gate."
+		if not state.has_flag(4, "shortcut_open"):
+			return "Pull the lever beyond the gate to open the refuge postern."
+		return "Hunt the Magister of Glass in the court of the broken throne."
 	if state.has_flag(3, "boss_defeated") and not (state.has_item("sun_seal") and state.has_item("moon_seal")):
 		return "Return to Earth with the staff for the Sun Seal, and Fire with the spear for the Moon Seal."
 	if state.has_flag(floor, "boss_defeated"):
@@ -441,8 +453,6 @@ func _objective() -> String:
 		if not state.has_flag(3, "shortcut_open"):
 			return "Turn the winch on the west landing to lower the return bridge."
 		return "The return bridge is down. Follow the windward maze to its guardian."
-	if floor == 4 and not state.has_flag(floor, "arcane_open"):
-		return "Aether Sight reveals the true passage beyond this floor's key gate."
 	return "The deeper maze is open. Locate the return lever and defeat its elemental guardian."
 
 func _boss_status(name_value: String, hp: float, maximum: float) -> void:

@@ -38,7 +38,15 @@ func _draw() -> void:
 	_draw_terrain("wind_platform_cells", step, Color(0.46, 0.75, 0.76))
 	_draw_terrain("fire_bridge_cells", step, Color(0.78, 0.70, 0.53))
 	_draw_terrain("wind_bridge_cells", step, Color(0.78, 0.70, 0.53))
+	var archive: Dictionary = map_data.get("archive", {})
+	var palette := {"void": "16132e", "islands": "826cac", "revealed": "8deaff", "anchored": "f9c669", "veils": "372a50"}
+	for layer in palette:
+		for cell: Vector2i in archive.get(layer, []):
+			if seen.has(cell):
+				draw_rect(Rect2(Vector2(cell) * step, Vector2.ONE * step), Color(palette[layer]))
 	for marker: Dictionary in map_data.get("markers", []):
+		if marker.kind == "lost_page" and archive.get("revealed", []).is_empty():
+			continue
 		var cell: Vector2i = marker["cell"]
 		if seen.has(cell) and not str(marker.get("name", "")).is_empty():
 			_draw_marker(marker, (Vector2(cell) + Vector2.ONE * 0.5) * step, maxf(2.0, step * 0.41))

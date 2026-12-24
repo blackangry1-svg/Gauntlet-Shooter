@@ -327,7 +327,7 @@ func _run() -> void:
 	world.load_floor(4)
 	await _settle()
 	_check(not hero.is_riding_gust and not state.has_flag(3, "wind_open"), "changing floor during a ride clears movement and cannot award arrival")
-	_check(world.cell_size == 3 and world.get_feature("wind_bridge") == null and world.get_map_data().get("chasm_cells", []).is_empty(), "Aether clears the Wind encounter and retains its original passage width")
+	_check(world.cell_size == 9 and world.get_feature("wind_bridge") == null and world.get_map_data().get("chasm_cells", []).is_empty(), "Aether clears the Wind encounter and adopts the wide archive passages")
 	print("WIND_CHASM_RESULT checks=", checks, " failures=", failures, " gust_frames=", gust_frames, " lateral_m=", snappedf(lateral_metres, 0.01), " outward_m=", snappedf(outbound_metres, 0.1), " return_gust_m=", snappedf(return_metres, 0.1), " deck_m=", snappedf(deck_metres, 0.1), " physical_legs=", swept, " approach_legs=", original_approach.size() - 1, " refuge_return_legs=", refuge_return.size() - 1)
 	await state.finish_audio_for_exit()
 	quit(1 if failures > 0 else 0)

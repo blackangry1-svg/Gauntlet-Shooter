@@ -1,4 +1,4 @@
-param([switch]$Editor, [switch]$WaterLake, [switch]$FireLake, [switch]$WindChasm, [switch]$Aether)
+param([switch]$Editor, [switch]$WaterLake, [switch]$FireLake, [switch]$WindChasm, [switch]$Aether, [switch]$LowPower)
 $ErrorActionPreference = 'Stop'
 $projectRoot = Join-Path $PSScriptRoot 'godot'
 $godotCommand = Get-Command godot -ErrorAction SilentlyContinue
@@ -7,7 +7,18 @@ $godotPath = if ($env:GODOT_BIN) { $env:GODOT_BIN } elseif ($godotCommand) { $go
 }
 if (-not $godotPath -or -not (Test-Path -LiteralPath $godotPath)) { throw 'Godot not found. Set GODOT_BIN to your Godot executable.' }
 $classCache = Join-Path $projectRoot '.godot\global_script_class_cache.cfg'
-if (-not $Editor -and -not (Test-Path -LiteralPath $classCache -PathType Leaf)) {
+# An older checkout may already have a class cache but lack the current art.
+$prepared = Test-Path -LiteralPath $classCache -PathType Leaf
+if ($prepared -and -not $Editor) {
+    $importRoot = Join-Path $projectRoot '.godot\imported'
+    foreach ($asset in @('witnesses_v1.png', 'magister_of_glass.png', 'saltwatch_v1.png')) {
+        if (-not (Get-ChildItem -LiteralPath $importRoot -Filter "$asset-*.ctex" -File -ErrorAction SilentlyContinue | Select-Object -First 1)) {
+            $prepared = $false
+            break
+        }
+    }
+}
+if (-not $Editor -and -not $prepared) {
     Write-Host 'Preparing game assets for the first launch...'
     & $godotPath '--headless' '--path' $projectRoot '--import' | Out-Host
     if ($LASTEXITCODE -ne 0 -or -not (Test-Path -LiteralPath $classCache -PathType Leaf)) {
@@ -16,8 +27,12 @@ if (-not $Editor -and -not (Test-Path -LiteralPath $classCache -PathType Leaf)) 
 }
 $gameArguments = @('--path', $projectRoot)
 if ($Editor) { $gameArguments += '--editor' }
-if ($Aether) { $gameArguments += @('--', '--aether-trial') }
-elseif ($WindChasm) { $gameArguments += @('--', '--wind-chasm-trial') }
-elseif ($FireLake) { $gameArguments += @('--', '--fire-lake-trial') }
-elseif ($WaterLake) { $gameArguments += @('--', '--water-lake-trial') }
+$playOptions = @()
+if ($Aether) { $playOptions += '--aether-trial' }
+elseif ($WindChasm) { $playOptions += '--wind-chasm-trial' }
+elseif ($FireLake) { $playOptions += '--fire-lake-trial' }
+elseif ($WaterLake) { $playOptions += '--water-lake-trial' }
+if ($LowPower) { $playOptions += '--adventure-low-power' }
+if ($playOptions.Count) { $gameArguments += @('--') + $playOptions }
 & $godotPath @gameArguments
+exit $LASTEXITCODE

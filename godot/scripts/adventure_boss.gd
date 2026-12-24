@@ -2,6 +2,61 @@ class_name AdventureBoss
 extends AdventureEnemy
 
 var _attack_index: int = 0
+var _warning: ShaderMaterial
+
+func _build_cue() -> void:
+	_warning = ShaderMaterial.new()
+	_warning.shader = preload("res:/" + "/assets/guardian_tell.gdshader")
+	_cue = MeshInstance3D.new()
+	_cue.name = "Telegraph"
+	_cue.mesh = PlaneMesh.new()
+	_cue.material_override = _warning
+	_cue.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_cue.hide()
+	add_child(_cue)
+
+func begin_attack(attack: Dictionary) -> void:
+	super.begin_attack(attack)
+	if phase != Phase.WINDUP:
+		return
+	# The same committed direction and attack parameters drive collision and warning.
+	var mode := 0
+	var reach := float(_attack.get("range", 2.7))
+	var shift := 0.0
+	var wide := reach + 0.1
+	var deep := wide
+	match str(_attack.get("pattern","melee")):
+		"melee":
+			mode = 1
+		"charge","dive":
+			mode = 2
+			reach = float(_attack.speed) * float(_attack.duration)
+			wide = 2.35
+			deep = (reach + wide)*0.5
+			shift = deep
+		"fan","breath":
+			mode = 3
+			# Mark the first 16 metres of each projectile lane.
+			reach = 16.0
+			var count := int(_attack.get("shots",1))
+			wide = 0.64 + reach*tan(0.17*float(count-1)*0.5)
+			deep = reach * 0.5
+			shift = deep
+		"blink":
+			mode = 4
+	_warning.set_shader_parameter("pattern",mode)
+	_warning.set_shader_parameter("reach",reach)
+	_warning.set_shader_parameter("forward_shift",shift)
+	_warning.set_shader_parameter("progress",0.0)
+	_warning.set_shader_parameter("shots",int(_attack.get("shots",1)))
+	_cue.position = _aim*shift + Vector3.UP*0.062
+	_cue.rotation.y = atan2(-_aim.x,-_aim.z)
+	_cue.scale = Vector3(wide,1.0,deep)
+
+func _physics_process(delta: float) -> void:
+	super._physics_process(delta)
+	if phase == Phase.WINDUP:
+		_warning.set_shader_parameter("progress",clampf(1.0-_timer/float(_attack.tell),0.0,1.0))
 
 func build_visuals() -> void:
 	var color: Color = profile.get("color", Color(0.5, 0.4, 0.6))
@@ -75,17 +130,17 @@ func choose_attack() -> Dictionary:
 	var data: Dictionary = {"damage": 24.0, "range": 2.7, "tell": 0.8, "recovery": 1.1, "duration": 0.2}
 	match floor_index:
 		0:
-			pattern = "charge" if distance > 4.0 else ("slam" if _attack_index % 2 == 0 else "melee")
+			pattern = "charge" if distance > 2.8 else ("slam" if _attack_index % 2 == 0 else "melee")
 			data.merge({"range": 3.4 if pattern == "slam" else 2.8, "tell": 1.0, "speed": 7.0, "duration": 0.85 if pattern == "charge" else 0.2, "recovery": 1.35}, true)
 		1:
-			pattern = "fan" if distance > 3.8 else ("slam" if _attack_index % 2 == 0 else "melee")
+			pattern = "fan" if distance > 2.7 else ("slam" if _attack_index % 2 == 0 else "melee")
 			data.merge({"damage": 17.0 if pattern == "fan" else 23.0, "range": 3.8 if pattern == "slam" else 2.7, "tell": 1.0, "shots": 3, "projectile_speed": 7.0, "recovery": 1.25}, true)
 		2:
-			pattern = "breath" if distance > 3.4 else ("slam" if _attack_index % 3 == 0 else "melee")
+			pattern = "breath" if distance > 3.1 else ("slam" if _attack_index % 3 == 0 else "melee")
 			data.merge({"damage": 12.0 if pattern == "breath" else 27.0, "range": 3.1, "tell": 1.1, "duration": 0.85 if pattern == "breath" else 0.2, "recovery": 1.4}, true)
 		3:
-			pattern = "dive" if distance > 4.0 else ("fan" if _attack_index % 2 == 0 else "melee")
-			data.merge({"damage": 25.0 if pattern == "dive" else 17.0, "tell": 0.85, "speed": 8.0, "duration": 0.7, "shots": 3, "projectile_speed": 10.0, "recovery": 1.4}, true)
+			pattern = "dive" if distance > 2.7 else ("fan" if _attack_index % 2 == 0 else "melee")
+			data.merge({"damage": 25.0 if pattern == "dive" else 17.0, "tell": 0.85, "speed": 8.0, "duration": 0.7, "shots": 3 if pattern == "fan" else 1, "projectile_speed": 10.0, "recovery": 1.4}, true)
 		4:
 			pattern = "blink" if _attack_index % 3 == 0 else ("fan" if distance > 3.4 else "slam")
 			data.merge({"damage": 18.0 if pattern == "fan" else 26.0, "range": 3.4, "tell": 0.95, "shots": 5, "projectile_speed": 9.0, "recovery": 1.35}, true)

@@ -21,6 +21,7 @@ func fit(enemy: CharacterBody3D) -> bool:
 	if sheet == null or sheet.get_size() != Vector2(1536, 1536):
 		return false
 	texture = sheet
+	visibility_range_end = 92.0 if boss else 68.0
 	hframes = 6
 	vframes = 6
 	billboard = BaseMaterial3D.BILLBOARD_FIXED_Y

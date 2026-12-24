@@ -82,7 +82,7 @@ func configure(owner_world: Node, definition: Dictionary) -> void:
 	if kind in Relics.TYPES:
 		visual.mesh = Relics.model(kind)
 		visual.material_override = null
-		visual.visibility_range_end = 0.0 if kind in ["gate","shortcut","arcane_gate"] else 80.0
+		visual.visibility_range_end = 0.0 if kind in ["gate","shortcut","arcane_gate"] else (85.0 if kind in ["key","witness_lock","lost_page"] else 50.0)
 		if kind == "key":
 			visual.position.y = 0.33
 			visual.scale = Vector3.ONE * 1.29

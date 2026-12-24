@@ -2,6 +2,7 @@ class_name AdventureEnemy
 extends CharacterBody3D
 
 signal defeated(enemy)
+static var _footprint: PlaneMesh
 const AnimatedFoe = preload("res:/" + "/scripts/animated_foe.gd")
 var animation: AnimatedFoe
 enum Phase { SLEEP, CHASE, WINDUP, ACTIVE, RECOVERY, STAGGER, DEAD }
@@ -63,6 +64,7 @@ func _ready() -> void:
 		animation = null
 		build_visuals()
 	_build_cue()
+	_ground_contact()
 	set_revealed(not bool(profile.get("hidden", false)))
 	set_awake(false)
 
@@ -196,6 +198,22 @@ func add_mesh(mesh: Mesh, position_value: Vector3, color: Color) -> MeshInstance
 	_visual.add_child(instance)
 	return instance
 
+func _ground_contact() -> void:
+	if _footprint == null:
+		var shading := ShaderMaterial.new()
+		shading.shader = preload("res:/" + "/assets/foot_shadow.gdshader")
+		_footprint = PlaneMesh.new()
+		_footprint.material = shading
+	var foot := MeshInstance3D.new()
+	foot.name = "Contact"
+	foot.mesh = _footprint
+	foot.position.y = 0.024
+	var span := 1.85 if is_boss else clampf(float(profile.get("height",1.8))*0.405,0.47,1.0)
+	foot.scale = Vector3(span,1,span)
+	foot.visibility_range_end = 28.0
+	foot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(foot)
+
 func _build_cue() -> void:
 	_cue = MeshInstance3D.new()
 	var ring = CylinderMesh.new()
@@ -264,6 +282,8 @@ func think(_delta: float) -> void:
 	var player_position: Vector3 = director.player.global_position
 	var distance: float = global_position.distance_to(player_position)
 	var attack_range: float = float(profile.get("range", 2.1))
+	if is_boss and floor_index in [0,3]:
+		attack_range = 7.95 if floor_index == 0 else 7.6
 	if director.uses_squads():
 		if _navigation_revision != director._flow_build_count:
 			_navigation_revision = director._flow_build_count
@@ -396,7 +416,7 @@ func _activate_attack() -> void:
 		_burst_timer = 0.0
 	elif pattern == "blink":
 		var destination: Vector3 = director.retreat_target(global_position)
-		if director.has_cover_clear(global_position, destination):
+		if director.has_cover_clear(global_position, destination) and director.can_advance(global_position,destination-global_position):
 			global_position = destination
 		_timer = 0.12
 	elif pattern == "slam":

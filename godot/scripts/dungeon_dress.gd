@@ -24,7 +24,7 @@ static func decorate(world: Node) -> void:
 			var key := posmod(x*83+z*37+int(spec.seed),107)
 			if key%5 != 0:
 				continue
-			if stage == 0 and x < 10 and z < 10:
+			if spec.court.has_point(cell) or (stage == 0 and x < 10 and z < 10):
 				continue
 			if (stage == 1 and world.LAKE_ROOM.has_point(cell)) or (stage == 2 and world.ForgeLake.ROOM.has_point(cell)) or (stage == 3 and world.WindChasm.ROOM.has_point(cell)) or (stage == 4 and world.Archive.ROOM.has_point(cell)):
 				continue
@@ -58,9 +58,8 @@ static func decorate(world: Node) -> void:
 			elif key%2 == 0:
 				_spire(part,base+normal*2.5,tone,6.0+key%9,false)
 	for zone in trims:
-		var furniture: MultiMeshInstance3D = trims[zone].bake(floor_parent,"Trim"+str(zone.x)+str(zone.y))
-		furniture.visibility_range_end = 134.0
-		furniture.visibility_range_end_margin = 12.0
+		var furniture: MultiMeshInstance3D = trims[zone].bake(floor_parent,"Trim"+str(zone.x)+str(zone.y),108.0)
+		furniture.visibility_range_end_margin = 6.0
 	if stage == 0:
 		_beach(world)
 

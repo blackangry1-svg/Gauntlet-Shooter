@@ -46,9 +46,7 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	if low_power:
-		game.hud._cycle_quality()
-		game.hud._cycle_quality()
-		check(Engine.max_fps == 45 and is_equal_approx(root.scaling_3d_scale, 0.6), "low power applies45FPS and60percent rendering")
+		check(game.hud.quality_index == 0 and Engine.max_fps == 45 and is_equal_approx(root.scaling_3d_scale, 0.6), "launcher selects 45 FPS and 60 percent rendering")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	check(game.player.state == state, "single hero shares adventure state")
 	if capture_archive:
@@ -92,7 +90,7 @@ func _run() -> void:
 		state.acquire_item(item)
 	state.add_ammo("bow", 30)
 	state.add_ammo("staff", 12)
-	for index: int in range(1 if low_power or trial_mode else 5):
+	for index: int in range(1 if trial_mode or (low_power and "--five" not in OS.get_cmdline_user_args()) else 5):
 		if index > 0:
 			state.defeat_boss(index - 1)
 			check(state.change_floor(index), "guardian admits the render party to floor %d" % (index + 1))
@@ -108,6 +106,9 @@ func _run() -> void:
 		game.hud.refresh_floor()
 		check(game.world.get_map_data().grid.size() == 31, "floor%d contains31-row maze" % index)
 		check(game.director.active_enemy_count() <= (game.director.earth_awake_budget if index == 0 else 8), "floor%d bounded actor count" % index)
+		if "--courts" in OS.get_cmdline_user_args():
+			await _capture_court(index)
+			continue
 		if index == 0:
 			var squad_position: Vector3 = spec_squad_position()
 			var squad_cell: Vector2i = game.world.world_to_cell(squad_position)
@@ -175,12 +176,15 @@ func _run() -> void:
 		await create_timer(0.1).timeout
 		game.player.hp = game.player.max_hp
 		await _capture("%02d_boss" % (index + 1))
-		if index == 0:
-			state.set_flag(0, "gate_open")
-			state.set_flag(0, "shortcut_open")
-			await physics_frame
-			await physics_frame
+		# Expose the connected population to the scheduler, even in the boss-sector sample.
+		state.set_flag(index, "gate_open")
+		state.set_flag(index, "shortcut_open")
+		await physics_frame
+		await physics_frame
 		await _sample(index)
+	if "--courts" in OS.get_cmdline_user_args():
+		_write_report(false)
+		return
 	if trial_mode:
 		state.award_combat_reward(0, 500)
 		game.player.global_position = game.world.get_feature("checkpoint").global_position + Vector3(0, 0.08, 0)
@@ -250,7 +254,14 @@ func _sample(index: int) -> void:
 	process_samples.sort()
 	physics_samples.sort()
 	var result: Dictionary = {"floor": index, "frame_ms_median": samples[samples.size()/2], "frame_ms_p95": samples[int(samples.size()*0.95)], "process_ms_p95": process_samples[int(process_samples.size()*0.95)], "physics_ms_p95": physics_samples[int(physics_samples.size()*0.95)], "max_draw_calls": max_draws, "max_nodes": max_nodes, "max_projectiles": max_shots, "max_hostile_projectiles": max_hostile, "max_regular_active": max_regular, "active_actors": game.director.active_enemy_count()}
+	result["frame_ms_p99"] = samples[int(samples.size()*0.99)]
+	result["frame_ms_max"] = samples[-1]
+	result["slow_frames_33ms"] = samples.filter(func(value: float) -> bool: return value > 33.34).size()
+	result["sample_frames"] = samples.size()
 	result["scripted_projectile_load"] = projectile_stress
+	check(max_regular <= game.director.regular_limit() and max_hostile <= 12 and max_shots <= 24,"combat budgets hold")
+	if projectile_stress:
+		check(max_hostile == 12,"stress reaches twelve hostile shots")
 	result["simulation"] = game.director.performance_counts()
 	game.director.stress_awake = false
 	reports.append(result)
@@ -308,6 +319,9 @@ func _capture_archive() -> void:
 	game.hud.notice_time = 0
 	await physics_frame
 	await _capture("12_revealed")
+	_aim_from(west+Vector3(-2.94,0.08,-1.36), Vector3(36,7.3,70))
+	await create_timer(0.17).timeout
+	await _capture("12_constellation")
 	_aim_from(Vector3(17.3,0.08,54), Vector3(22,0.4,83))
 	await physics_frame
 	await _capture("13_silver")
@@ -328,6 +342,7 @@ func _capture_archive() -> void:
 	game.hud.notice_time = 0
 	_aim_from(east + Vector3(-1.0, 0.08, -0.8), west + Vector3(0, -3, 0))
 	await physics_frame
+	await create_timer(0.13).timeout
 	await _capture("15_causeway")
 	if "--journey" in OS.get_cmdline_user_args():
 		await _capture_journey()
@@ -338,15 +353,58 @@ func _capture_archive() -> void:
 	if "--views-only" in OS.get_cmdline_user_args():
 		return
 	world.toggle_sight(hero)
+	state.set_flag(4, "gate_open")
+	state.set_flag(4, "shortcut_open")
 	_aim_from(eye, Vector3(44, 4, 72))
 	await _sample(4)
 	reports[-1]["scene"] = "illuminated crossing"
+	# The all-awake load deliberately pulls the guardian out of its court.
+	# Restore the fight start so the second sample measures the visible guardian.
 	var target: Vector3 = world.active_spec.boss_spawn
-	_aim_from(target + Vector3(10, 0.08, 0), target + Vector3.UP * 2.2)
-	await physics_frame
+	var guardian: CharacterBody3D = game.director.boss
+	guardian.clear_hostile_intent()
+	guardian.global_position = target
+	guardian.velocity = Vector3.ZERO
+	state.restock_at_checkpoint()
+	game.hud.notice_time = 0
+	_aim_from(target + Vector3(9, 0.08, 0), target + Vector3.UP * 2.2)
+	await create_timer(0.26).timeout
+	check(guardian.visible and game.hud.boss_health.visible and guardian.awake, "measured Magister is in view and active")
 	await _capture("16_magister")
 	await _sample(4)
 	reports[-1]["scene"] = "magister"
+
+func _capture_court(index: int) -> void:
+	var room: Rect2i = game.world.active_spec.court
+	var middle: Vector3 = game.world.cell_to_world(room.position + Vector2i(2,2))
+	var boss: CharacterBody3D = game.director.boss
+	var feet: Vector3 = boss.global_position
+	var toward: Vector3 = middle - feet
+	toward.y = 0.0
+	toward = toward.normalized() if toward.length_squared() > 0.01 else Vector3.BACK
+	if index == 1:
+		toward = Vector3.FORWARD
+	if index == 2:
+		toward = Vector3.RIGHT
+	game.director.set_physics_process(false)
+	for child in game.director.get_children():
+		if child is CharacterBody3D:
+			child.set_physics_process(false)
+	game.hud.notice_time = 0.0
+	state.equip_weapon(["sword","bow","staff","spear","staff"][index])
+	_aim_from(feet+toward*11.5,feet+Vector3.UP*4.10)
+	await create_timer(0.21).timeout
+	await _capture("court_"+str(index))
+	_aim_from(feet+toward*7.48,feet+Vector3.UP*0.98)
+	await physics_frame
+	check(game.director.has_cover_clear(game.player.global_position,feet),"open court view")
+	boss.set_awake(true)
+	boss.begin_attack(boss.choose_attack())
+	game.hud._boss_status(boss.profile.name,boss.hp,boss.max_hp)
+	await create_timer(0.35).timeout
+	await _capture("tell_"+str(index))
+	boss.set_physics_process(false)
+	game.director.set_physics_process(true)
 
 func _capture_journey() -> void:
 	var world: Node = game.world

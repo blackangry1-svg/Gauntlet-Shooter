@@ -16,6 +16,7 @@ const BELLCOURT_POSTERN := Vector2i(7, 6)
 const BELLCOURT_STONE_SPACING := 3.0
 const BELLCOURT_STEP_HEIGHT := 0.6
 
+const Courts = preload("res:/" + "/scripts/guardian_courts.gd")
 const Roads = preload("res:/" + "/scripts/pilgrim_roads.gd")
 const Dress = preload("res:/" + "/scripts/dungeon_dress.gd")
 const Archive = preload("res:/" + "/scripts/aether_archive.gd")
@@ -101,6 +102,7 @@ func get_floor_spec(index: int) -> Dictionary:
 			spec["grid"][z] = row.left(LAKE_ROOM.position.x) + ".".repeat(LAKE_ROOM.size.x) + row.substr(LAKE_ROOM.end.x)
 		var sluice_row: String = spec["grid"][LAKE_POSTERN.y]
 		spec["grid"][LAKE_POSTERN.y] = sluice_row.left(LAKE_POSTERN.x) + "." + sluice_row.substr(LAKE_POSTERN.x + 1)
+	Courts.open_lanes(spec, index)
 	Roads.add_journeys(self, spec, index)
 	spec["refuge_zones"] = _refuge_zones(spec, index)
 	spec["hidden_spawn"] = spec["enemy_spawns"][-1]["position"] if not spec["enemy_spawns"].is_empty() else spec["boss_spawn"]
@@ -144,6 +146,7 @@ func load_floor(index: int) -> void:
 	_build_geometry()
 	_build_landmarks()
 	Dress.decorate(self)
+	Courts.dress(self)
 	for definition in active_spec["features"]:
 		var feature: Node = Feature.new()
 		feature.configure(self, definition)
@@ -586,6 +589,7 @@ func _build_geometry() -> void:
 	if current_floor == 3:
 		var paving := ShaderMaterial.new()
 		paving.shader = preload("res:/" + "/assets/wind_ruin.gdshader")
+		paving.set_shader_parameter("rock", load("res:/" + "/assets/textures/floor.jpg"))
 		floor_material = paving
 		var masonry := paving.duplicate() as ShaderMaterial
 		masonry.set_shader_parameter("wall", true)
@@ -744,10 +748,8 @@ func _build_lake() -> void:
 				var beam := Basis(Vector3.BACK, atan2(b.y - a.y, b.x - a.x)) * Basis.from_scale(Vector3(a.distance_to(b) + 0.12, 0.85, 1.5))
 				stones.append(Transform3D(beam, (a + b) * 0.5))
 	_multimesh("LakeAqueductStone", stones, stone)
-	var ceiling := _material("aqueduct_vault", Color(0.26, 0.36, 0.40), "aqueduct_wall.jpg")
-	ceiling.uv1_scale = Vector3(88, 88, 1)
+	# The distant aqueduct vault is painted into the sky above the suspended bells.
 	var extent := grid.size() * cell_size
-	_box_visual("AqueductCeiling", Vector3.UP * 9.4, Vector3(extent, 0.35, extent), ceiling)
 	var boundary: Array[Transform3D] = []
 	var outer_edge := extent * 0.5 - 0.25
 	for side: float in [-1.0, 1.0]:
@@ -791,7 +793,10 @@ func _build_landmarks() -> void:
 	var landmark_cells: Array = active_spec["markers"].get("landmarks", [])
 	var landmark_names: Array = active_spec.get("landmarks", [])
 	for i in range(landmark_cells.size()):
-		var origin: Vector3 = cell_to_world(Maze.point(landmark_cells[i]))
+		var cell: Vector2i = Maze.point(landmark_cells[i])
+		if active_spec.court.has_point(cell) or (current_floor == 4 and Archive.ROOM.has_point(cell)):
+			continue
+		var origin: Vector3 = cell_to_world(cell)
 		_box_visual("Landmark" + str(i), origin + Vector3(0.95, 1.0, 0.85), Vector3(0.65, 2.0, 0.65), _material("landmark" + str(current_floor), active_spec["color"].lightened(0.2)))
 		var label: Label3D = Label3D.new()
 		label.position = origin + Vector3(0, 2.5, 0)

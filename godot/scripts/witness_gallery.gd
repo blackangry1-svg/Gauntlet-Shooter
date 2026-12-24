@@ -63,12 +63,14 @@ static func build(world: Node, islands: Array[Transform3D]) -> Node3D:
 		room.block(Vector3(x, -9.06, 36), Vector3(9, 17.9, 9), SLATE)
 	# The nearest two mouths are readable even when the floor is invisible.
 	for x in [4.42, 85.58]:
-		beacon.gem(Vector3(x, 0.55, 54), 0.48, PEARL, 1.3)
+		beacon.gem(Vector3(x, 0.54, 54), 0.27, PEARL, 1.35)
 		for s in [-1, 1]:
 			room.beam(Vector3(x, 0.04, 54), Vector3(x + signf(45.0-x) * -2.4, 0.04, 54.0 + s * 1.5), 0.11, SILVER)
-	_throne(room, world.cell_to_world(Vector2i(13, 11)))
-	room.bake(parent, "RoyalArchive")
-	return beacon.bake(parent, "DormantStars")
+	var court := Shop.new()
+	_throne(court, world.cell_to_world(Vector2i(13, 11)))
+	court.bake(parent, "GlassThrone", 94.0)
+	room.bake(parent, "RoyalArchive", 102.0)
+	return beacon.bake(parent, "DormantStars", 102.0)
 
 static func _pier(room: RefCounted, foot: Vector3, index: int) -> void:
 	var color := SLATE if index % 2 == 0 else NIGHT
@@ -98,8 +100,17 @@ static func _lamp(room: RefCounted, foot: Vector3, flame: Color) -> void:
 	room.block(foot + Vector3.UP * 0.63, Vector3(0.65, 1.26, 0.65), SLATE)
 	for height in [0.18, 1.25]:
 		room.block(foot + Vector3.UP * height, Vector3(0.82, 0.13, 0.82), BRASS)
-	room.gem(foot + Vector3.UP * 2.25, 0.8, flame, 1.4)
-	room.gem(foot + Vector3.UP * 3.64, 0.22, PEARL)
+	room.gem(foot + Vector3.UP * 2.03, 0.37, flame, 1.73)
+	room.gem(foot + Vector3.UP * 2.79, 0.109, PEARL)
+	for corner in range(4):
+		var side := Vector3.RIGHT.rotated(Vector3.UP, PI*0.25 + corner*PI*0.5)
+		var base := foot + Vector3.UP * 1.28 + side*0.39
+		var tip := foot + Vector3.UP * 2.44 + side*0.32
+		room.beam(base,tip,0.043,GILT)
+		room.beam(tip,foot + Vector3.UP*2.68,0.038,BRASS)
+		room.gem(tip,0.072,PEARL)
+		room.beam(foot+side*0.45,base,0.07,BRASS)
+
 
 static func _tower(room: RefCounted, foot: Vector3, h: float, face: float) -> void:
 	var center := foot + Vector3.UP * 5.4
@@ -139,6 +150,7 @@ static func _orrery(world: Node, room: RefCounted, center: Vector3) -> void:
 	globe.name = "CelestialGlobe"
 	globe.position = center
 	globe.mesh = sphere
+	globe.visibility_range_end = 102.0
 	var sky := ShaderMaterial.new()
 	sky.shader = preload("res:/" + "/assets/astral_orb.gdshader")
 	globe.material_override = sky
@@ -151,6 +163,7 @@ static func _orrery(world: Node, room: RefCounted, center: Vector3) -> void:
 		loop.rings = 64
 		loop.ring_segments = 6
 		ring.mesh = loop
+		ring.visibility_range_end = 102.0
 		ring.material_override = world._material("orrery" + str(i%2), GILT if i % 2 == 0 else PEARL)
 		ring.rotation = Vector3(i*0.42, i*0.53, 0.26 + i*0.54)
 		globe.add_child(ring)

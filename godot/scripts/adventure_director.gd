@@ -27,6 +27,7 @@ var stress_awake: bool = false
 var earth_awake_budget: int = 10
 var _earth_trial: bool = false
 var _squads := false
+var _court := Rect2i()
 var _checked_edges := false
 var threatened := false
 var _refuge_active: bool = false
@@ -37,6 +38,12 @@ var _cap_denied: int = 0
 var _regular_peak: int = 0
 var _rewarded_actors: Dictionary = {}
 var _last_goal_position := Vector3.INF
+var _protected_point := Vector3.INF
+var _protected_value := false
+var _protected_frame := -1
+var _field_template := PackedInt32Array()
+var _field_world := 0
+var _field_revision := -1
 var _flow_goal_cell: Vector2i = Vector2i(-999, -999)
 var _think_timer: float = 0.0
 var _flow_age: float = 1.0
@@ -82,7 +89,15 @@ func can_advance(origin: Vector3, step: Vector3) -> bool:
 	return not is_position_protected(next) or is_position_protected(origin)
 
 func is_player_protected() -> bool:
-	return is_instance_valid(player) and is_position_protected(player.global_position)
+	if not _squads or not is_instance_valid(player):
+		return false
+	var point: Vector3 = player.global_position
+	var frame := Engine.get_physics_frames()
+	if _protected_frame != frame or _protected_point != point:
+		_protected_frame = frame
+		_protected_point = point
+		_protected_value = is_position_protected(point)
+	return _protected_value
 
 func hero_combat_rating() -> int:
 	return int(state.get_combat_rating()) if state.has_method("get_combat_rating") else 1
@@ -110,9 +125,12 @@ func load_floor(index: int, spec: Dictionary = {}) -> void:
 	_target_cell = Vector2i(-999, -999)
 	_flow_age = 1.0
 	_flow_revision = -1
+	_field_world = 0
+	_protected_frame = -1
 	_think_timer = 0.0
 	if spec.is_empty():
 		spec = world.get_floor_spec(current_floor)
+	_court = spec.get("court", Rect2i())
 	var spawns: Array = spec.get("enemy_spawns", []).duplicate()
 	if _squads:
 		spawns.append_array(spec.get("patrols", []))
@@ -218,7 +236,9 @@ func _build_flow(target: Vector2i, supplied_snapshot: Dictionary = {}) -> void:
 	_flow_age = 0.0
 	_flow.clear()
 	_flow_goal_cell = _resolve_flow_goal(target) if _squads else target
-	if _nav_is_walkable(_flow_goal_cell):
+	if _using_snapshot and _nav_is_walkable(_flow_goal_cell):
+		_flood_snapshot(_flow_goal_cell)
+	elif _nav_is_walkable(_flow_goal_cell):
 		var queue: Array[Vector2i] = [_flow_goal_cell]
 		var head: int = 0
 		_flow[_flow_goal_cell] = 0
@@ -234,6 +254,40 @@ func _build_flow(target: Vector2i, supplied_snapshot: Dictionary = {}) -> void:
 	_flow_build_count += 1
 	_flow_build_usec = Time.get_ticks_usec() - started
 	_flow_build_max_usec = maxi(_flow_build_max_usec, _flow_build_usec)
+
+# Pad with a closed ring. A flood then needs four integer reads per cell, with no
+# scene calls, row conversions or string keys inside the queue. Doors and bridges
+# invalidate the template through the same snapshot revision as the map.
+func _flood_snapshot(goal: Vector2i) -> void:
+	var stride := _nav_size + 2
+	if _field_world != world.get_instance_id() or _field_revision != _flow_revision or _flow_revision < 0:
+		_field_world = world.get_instance_id()
+		_field_revision = _flow_revision
+		_field_template.resize(stride * stride)
+		_field_template.fill(-2)
+		for z in range(mini(_nav_size, _nav_grid.size())):
+			var row: String = _nav_grid[z]
+			var first := (z + 1) * stride + 1
+			for x in range(mini(_nav_size, row.length())):
+				if row.unicode_at(x) != 35 and not _nav_blocked.has(Vector2i(x,z)):
+					_field_template[first + x] = -1
+	var costs := _field_template.duplicate()
+	var seed := (goal.y + 1) * stride + goal.x + 1
+	var queue: Array[int] = [seed]
+	var offsets: Array[int] = [-1, 1, -stride, stride]
+	var head := 0
+	costs[seed] = 0
+	while head < queue.size():
+		var index := queue[head]
+		head += 1
+		var cost := costs[index]
+		@warning_ignore("integer_division")
+		_flow[Vector2i(index % stride - 1, index / stride - 1)] = cost
+		for shift in offsets:
+			var neighbor := index + shift
+			if costs[neighbor] == -1:
+				costs[neighbor] = cost + 1
+				queue.append(neighbor)
 
 func _nav_is_walkable(cell: Vector2i) -> bool:
 	if cell.x < 0 or cell.y < 0 or cell.x >= _nav_size or cell.y >= _nav_size:
@@ -486,7 +540,7 @@ func _update_squads() -> void:
 		var boss_cell: Vector2i = world.world_to_cell(boss.global_position)
 		if not _flow.has(boss_cell):
 			boss.clear_hostile_intent()
-		elif int(_flow[boss_cell]) <= 6 or stress_awake:
+		elif stress_awake or _court.has_point(_target_cell) or (not _court.has_area() and int(_flow[boss_cell]) <= 6) or (int(_flow[boss_cell]) <= 3 and has_cover_clear(boss.global_position, player.global_position)):
 			boss.alerted = true
 			boss.pursuing = true
 		boss.set_awake(boss.alerted and _flow.has(boss_cell))

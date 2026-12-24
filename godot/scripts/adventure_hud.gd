@@ -68,7 +68,10 @@ func configure(s: Node, w: Node, p: Node, d: Node) -> void:
 	world.ending_requested.connect(show_end)
 	director.hit_confirmed.connect(trim.hit)
 	director.boss_status.connect(_boss_status)
-	director.set_quality_budget([8, 10, 12][quality_index])
+	if "--adventure-low-power" in OS.get_cmdline_user_args():
+		_set_quality(0)
+	else:
+		director.set_quality_budget([8, 10, 12][quality_index])
 	refresh_floor()
 
 func _ready() -> void:
@@ -351,7 +354,10 @@ func _toggle_pause() -> void:
 		_focus_in(menu)
 
 func _cycle_quality() -> void:
-	quality_index = (quality_index + 1) % 3
+	_set_quality((quality_index + 1) % 3)
+
+func _set_quality(index: int) -> void:
+	quality_index = clampi(index, 0, 2)
 	var scale: float = [0.6, 0.75, 1.0][quality_index]
 	get_viewport().scaling_3d_scale = scale
 	Engine.max_fps = 45 if quality_index == 0 else 60
@@ -430,6 +436,7 @@ func map_reveal_radius() -> int:
 
 func _mark_landmarks_dirty() -> void:
 	landmarks_dirty = true
+	timer = 0.0
 	compass.invalidate()
 
 func _update_map() -> void:

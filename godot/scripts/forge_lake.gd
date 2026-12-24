@@ -52,22 +52,16 @@ static func build(world: Node) -> void:
 		_block(stone, center + Vector3(sign_value * 31.68, -0.87, 0), Vector3(0.36, 1.74, 27))
 	for bank: float in [-1.0, 1.0]:
 		_block(stone, center + Vector3(0, 0.0, bank * 13.79), Vector3(63.0, 0.15, 0.58))
-	# Copper-bound slabs mark the two dry lips. The low surrounding corridors open up to the tall furnace.
-	var extent: float = world.grid.size() * world.cell_size
-	var half := extent * 0.5
-	var west := center.x - 31.5
-	var east := center.x + 31.5
-	var north := center.z - 22.5
-	var south := center.z + 22.5
-	_block(stone, Vector3(0, 5.58, (north - half) * 0.5), Vector3(extent, 0.4, north + half))
-	_block(stone, Vector3(0, 5.58, (south + half) * 0.5), Vector3(extent, 0.4, half - south))
-	_block(stone, Vector3((west - half) * 0.5, 5.58, center.z), Vector3(west + half, 0.4, 45.0))
-	_block(stone, Vector3((east + half) * 0.5, 5.58, center.z), Vector3(half - east, 0.4, 45.0))
-	# The enclosed furnace rises above the two folded bridge leaves.
-	_block(stone, center + Vector3.UP * 18.6, Vector3(64.0, 0.6, 46))
+	# Leave sightlines into the deep furnace beyond the trusses.
 	for side: float in [-1.0, 1.0]:
-		_block(stone, center + Vector3(31.80 * side, 11.8, 0), Vector3(0.9, 13.6, 46))
-		_block(stone, center + Vector3(0, 11.8, 22.8 * side), Vector3(64, 13.6, 0.9))
+		_block(stone, center + Vector3(31.80 * side, 6.95, 0), Vector3(0.9, 3.4, 46))
+		_block(stone, center + Vector3(0, 6.18, 22.8 * side), Vector3(64, 1.6, 0.9))
+		_block(iron, center + Vector3(31.80 * side, 15.5, 0), Vector3(1.2, 0.73, 46))
+		for x in range(-3,4):
+			var chimney := center + Vector3(8.97*x,8.7,22.9*side)
+			_block(stone,chimney,Vector3(2.03,6.52,1.36))
+			_block(iron,chimney+Vector3.UP*2.88,Vector3(2.72,0.39,1.79))
+			_block(vents,chimney-Vector3(0,0,0.7*side),Vector3(0.29,4.27,0.08))
 		for z: float in [-18.0, 0.0, 18.0]:
 			_block(iron, center + Vector3(31.5 * side, 8.9, z), Vector3(1.2, 18.4, 2.3))
 		for z: float in [-7.0, 7.0]:

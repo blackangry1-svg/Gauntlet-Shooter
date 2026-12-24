@@ -2,6 +2,11 @@ extends CanvasLayer
 
 const Trim = preload("res:/" + "/scripts/atlas_trim.gd")
 const Guide = preload("res:/" + "/scripts/adventure_route.gd")
+const Hearth = preload("res:/" + "/scripts/refuge_book.gd")
+var hearth := Hearth.new()
+var backdrop: ColorRect
+var portrait: TextureRect
+var seal: TextureRect
 var trim: Trim
 var compass := Guide.new()
 var inventory_scroll: ScrollContainer
@@ -59,6 +64,7 @@ func configure(s: Node, w: Node, p: Node, d: Node) -> void:
 	player = p
 	director = d
 	state.progression_changed.connect(_mark_landmarks_dirty)
+	state.ammunition_changed.connect(compass.invalidate)
 	world.ending_requested.connect(show_end)
 	director.hit_confirmed.connect(trim.hit)
 	director.boss_status.connect(_boss_status)
@@ -121,6 +127,11 @@ func _ready() -> void:
 	_place(boss_health,Vector2(-174,-56),Vector2(348,9),Control.PRESET_CENTER_BOTTOM)
 	boss_health.hide()
 	boss_name.hide()
+	backdrop = ColorRect.new()
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	backdrop.color = Color("080713bb")
+	backdrop.hide()
+	root.add_child(backdrop)
 	journal = _panel(Vector2(-410, -225), Vector2(820, 450))
 	var row := HBoxContainer.new()
 	journal.add_child(row)
@@ -174,8 +185,7 @@ func _ready() -> void:
 	var shop_row := HBoxContainer.new()
 	shop_row.add_theme_constant_override("separation",18)
 	shop.add_child(shop_row)
-	var portrait := TextureRect.new()
-	portrait.texture = load("res:/" + "/assets/ui/smith_v1.png")
+	portrait = TextureRect.new()
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.custom_minimum_size = Vector2(264,396)
@@ -198,18 +208,7 @@ func _ready() -> void:
 	shop_scroll.add_child(shop_list)
 	_button(shop_column, "Return to the labyrinth", _close_shop)
 	shop.visible = false
-	refuge = _panel(Vector2(-250, -210), Vector2(500, 420))
-	var refuge_column := VBoxContainer.new()
-	refuge.add_child(refuge_column)
-	refuge_summary = Label.new()
-	refuge_summary.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	refuge_summary.custom_minimum_size = Vector2(460, 180)
-	refuge_summary.add_theme_font_size_override("font_size", 19)
-	refuge_column.add_child(refuge_summary)
-	for attribute: String in ["strength", "dexterity", "focus"]:
-		refuge_buttons[attribute] = _button(refuge_column, attribute.capitalize(), _buy_level.bind(attribute))
-	_button(refuge_column, "Return to the labyrinth", _close_refuge)
-	refuge.visible = false
+	hearth.build(self)
 	_make_end()
 	damage_flash = ColorRect.new()
 	damage_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -379,6 +378,7 @@ func refresh_floor() -> void:
 	title.text = str(state.current_floor + 1) + " / 5  •  " + str(spec.get("name", "Labyrinth"))
 
 func _process(delta: float) -> void:
+	backdrop.visible = get_tree().paused
 	notice_time = maxf(0, notice_time - delta)
 	notice.visible = notice_time > 0 and not get_tree().paused
 	notice.modulate.a = minf(1.0,notice_time*3.0)
@@ -430,6 +430,7 @@ func map_reveal_radius() -> int:
 
 func _mark_landmarks_dirty() -> void:
 	landmarks_dirty = true
+	compass.invalidate()
 
 func _update_map() -> void:
 	var floor_index: int = state.current_floor
@@ -520,7 +521,7 @@ func _objective() -> String:
 		if floor == 1:
 			return "Find the underground lake. Dive at the east landing and swim down to the key."
 		if not state.has_item("sword"):
-			return "Find the knight’s chest beyond the shore.  E opens chests."
+			return "Find the knight’s chest beyond the shore.  A opens chests." if controller else "Find the knight’s chest beyond the shore.  E opens chests."
 		return "Find the " + str(world.active_spec.get("key","key")) + " among the roots."
 	if floor == 1 and not state.has_flag(1, "lake_shortcut_open") and not state.has_flag(1, "gate_open"):
 		return "Surface at the west landing. The key turns its winch and also opens the guardian’s gate."
@@ -573,6 +574,8 @@ func _save_and_quit() -> void:
 	get_tree().quit()
 
 func show_merchant() -> void:
+	if portrait.texture == null:
+		portrait.texture = load("res:/" + "/assets/ui/smith_v1.png")
 	refuge.visible = false
 	menu.visible = false
 	journal.visible = false
@@ -636,17 +639,11 @@ func _xp_progress() -> String:
 	return "Maximum level" if cost == 0 else "XP %d/%d" % [state.experience, cost]
 
 func _refresh_refuge() -> void:
-	refuge_summary.text = "REFUGE • LEVEL " + str(state.hero_level) + "\n" + _xp_progress() + "\nStrength " + str(state.attribute_value("strength")) + " • Dexterity " + str(state.attribute_value("dexterity")) + " • Focus " + str(state.attribute_value("focus")) + "\n\nChoose one attribute per level. Weapons and relics stay with you."
-	if not state.last_checkpoint_saved:
-		refuge_summary.text = "Save failed. Keep this journey open and retry with F5.\n" + refuge_summary.text
-	for attribute: String in refuge_buttons:
-		var button: Button = refuge_buttons[attribute]
-		button.text = "Raise " + attribute.capitalize() + " to " + str(state.attribute_value(attribute) + 1)
-		button.disabled = not state.can_level_up()
+	hearth.refresh(self)
 
 func _buy_level(attribute: String) -> void:
 	if state.level_up(attribute):
-		player.rest_at_checkpoint()
+		player.heal_to_full()
 		show_message("Level " + str(state.hero_level) + " • " + attribute.capitalize() + " increased.")
 	_refresh_refuge()
 
@@ -654,8 +651,7 @@ func _make_end() -> void:
 	end_screen = _panel(Vector2(-335,-253),Vector2(670,506))
 	var stack := VBoxContainer.new()
 	end_screen.add_child(stack)
-	var seal := TextureRect.new()
-	seal.texture = load("res:/" + "/assets/ui/dawn_v1.png")
+	seal = TextureRect.new()
 	seal.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	seal.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	seal.custom_minimum_size.y = 175
@@ -686,6 +682,8 @@ func _make_end() -> void:
 func show_end() -> void:
 	if not state.has_item("tower_heart") or not state.has_flag(4,"dawn"):
 		return
+	if seal.texture == null:
+		seal.texture = load("res:/" + "/assets/ui/dawn_v1.png")
 	var roads := 0
 	var freed := 0
 	for n in range(5):
@@ -694,7 +692,7 @@ func show_end() -> void:
 	var memory := "Your piece of driftwood flowers. Somewhere far below, a fishing boat turns for home."
 	if state.has_flag(4,"lost_page"):
 		memory = "By first light the ink returns to the lost page. The promise to the sea is in your own hand. At the foot of the tower, a boat waits."
-	ending.text = "The Heart settles into the crown. Glass gives way to morning, and the waves carry the sound of five bells.\n\n" + memory + "\n\nFive guardians fallen    •    %d of 5 return gates open\nLevel %d    •    %d smiths freed" % [roads,state.hero_level,freed]
+	ending.text = "The Heart settles into the crown. Glass gives way to morning, and the waves carry the sound of five bells.\n\n" + memory + "\n\nFive guardians fallen    •    %d of 5 return gates open\nLevel %d    •    %d forges restored" % [roads,state.hero_level,freed]
 	end_screen.show()
 	get_tree().paused = true
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
@@ -707,7 +705,7 @@ func _close_end() -> void:
 
 func _return_home() -> void:
 	_close_end()
-	state.change_floor(0)
+	state.return_to_shore()
 
 func _combat_readout() -> void:
 	var hit: Dictionary = {}

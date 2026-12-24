@@ -16,6 +16,7 @@ const BELLCOURT_POSTERN := Vector2i(7, 6)
 const BELLCOURT_STONE_SPACING := 3.0
 const BELLCOURT_STEP_HEIGHT := 0.6
 
+const Roads = preload("res:/" + "/scripts/pilgrim_roads.gd")
 const Dress = preload("res:/" + "/scripts/dungeon_dress.gd")
 const Archive = preload("res:/" + "/scripts/aether_archive.gd")
 const WindChasm = preload("res:/" + "/scripts/wind_chasm.gd")
@@ -82,7 +83,6 @@ func get_floor_spec(index: int) -> Dictionary:
 		return {}
 	var spec: Dictionary = floor_specs[index].duplicate(true)
 	spec["features"] = _feature_definitions(spec, index)
-	spec["refuge_zones"] = _refuge_zones(spec, index)
 	if index == 2:
 		ForgeLake.shape_maze(spec)
 	elif index == 3:
@@ -101,6 +101,8 @@ func get_floor_spec(index: int) -> Dictionary:
 			spec["grid"][z] = row.left(LAKE_ROOM.position.x) + ".".repeat(LAKE_ROOM.size.x) + row.substr(LAKE_ROOM.end.x)
 		var sluice_row: String = spec["grid"][LAKE_POSTERN.y]
 		spec["grid"][LAKE_POSTERN.y] = sluice_row.left(LAKE_POSTERN.x) + "." + sluice_row.substr(LAKE_POSTERN.x + 1)
+	Roads.add_journeys(self, spec, index)
+	spec["refuge_zones"] = _refuge_zones(spec, index)
 	spec["hidden_spawn"] = spec["enemy_spawns"][-1]["position"] if not spec["enemy_spawns"].is_empty() else spec["boss_spawn"]
 	return spec
 
@@ -163,21 +165,34 @@ func cell_to_world_for_floor(cell: Vector2i, index: int) -> Vector3:
 
 func _refuge_zones(spec: Dictionary, index: int) -> Array[Dictionary]:
 	var result: Array[Dictionary] = []
-	if index != 0:
-		return result
 	var entry: Vector2i = Maze.point(spec["markers"]["entry"])
-	result.append({"id": "entry", "position": cell_to_world_for_floor(entry, index), "radius": 7.0})
+	var nearby := {}
+	spec["refuge_lookup"] = nearby
 	for feature in spec["features"]:
 		if feature["kind"] in ["checkpoint", "lift_up", "lift_down"]:
 			var center: Vector3 = cell_to_world_for_floor(feature["cell"], index) if feature["kind"] == "checkpoint" else feature["position"]
 			center.y = 0.0
-			result.append({"id": feature["id"], "position": center, "radius": 7.0 if feature["kind"] == "checkpoint" else 3.0})
+			# Both lifts already sit inside the central shrine's circle.
+			if feature.kind != "checkpoint" and feature.cell == entry:
+				continue
+			var zone := {"id": feature["id"], "position": center, "radius": 7.0 if feature["kind"] == "checkpoint" else 3.0}
+			result.append(zone)
+			for z in range(-1, 2):
+				for x in range(-1, 2):
+					var nearby_cell: Vector2i = feature.cell + Vector2i(x,z)
+					if not nearby.has(nearby_cell):
+						nearby[nearby_cell] = []
+					nearby[nearby_cell].append(zone)
 	return result
 
 func is_safe_refuge(position_value: Vector3) -> bool:
-	if current_floor != 0:
+	if active_spec.is_empty():
 		return false
-	for zone in active_spec.get("refuge_zones", []):
+	var key := world_to_cell(position_value)
+	var nearby: Dictionary = active_spec.refuge_lookup
+	if not nearby.has(key):
+		return false
+	for zone in nearby[key]:
 		var center: Vector3 = zone["position"]
 		if absf(position_value.y - center.y) > 2.5:
 			continue
@@ -263,6 +278,9 @@ func _rebuild_navigation_cache(force: bool = false) -> void:
 		_navigation_blocked[Vector2i(int(parts[0]), int(parts[1]))] = true
 	# Silver paths exist only for the bearer. Grounded enemies need the broad deck.
 	if archive != null:
+		if not archive.bound:
+			for veil in Archive.DOORS:
+				_navigation_blocked[veil] = true
 		for cell in archive.air_cells():
 			if not archive.bound or cell.y != Archive.BRIDGE_Y:
 				_navigation_blocked[cell] = true
@@ -270,6 +288,10 @@ func _rebuild_navigation_cache(force: bool = false) -> void:
 
 func _blocked_cells() -> Dictionary:
 	return _blocked_cache
+
+func can_enemy_enter(point: Vector3) -> bool:
+	# Physics handles stone. This check includes level gaps even during a charge.
+	return not _navigation_blocked.has(world_to_cell(point))
 
 func get_navigation_revision() -> int:
 	return _navigation_revision
@@ -292,6 +314,36 @@ func get_map_data() -> Dictionary:
 	if active_spec.has("markers"):
 		markers.append({"id": "guardian", "kind": "boss", "cell": Maze.point(active_spec["markers"]["boss"]), "position": active_spec["boss_spawn"], "name": active_spec["boss"], "done": state != null and state.has_flag(current_floor, "boss_defeated")})
 	return {"archive": archive.chart() if archive != null else {}, "chasm_cells": WindChasm.gap_cells() if current_floor == 3 else [], "wind_platform_cells": WindChasm.pad_cells() if current_floor == 3 else [], "wind_bridge_cells": WindChasm.bridge_cells() if current_floor == 3 and _wind_deck_seated() else [], "water_cells": _lake_basin_cells() if current_floor == 1 else [], "lava_cells": ForgeLake.basin_cells() if current_floor == 2 else [], "fire_bridge_cells": ForgeLake.deck_cells() if current_floor == 2 and _fire_deck_seated() else [], "grid": grid.duplicate(), "markers": markers, "size": grid.size(), "floor": current_floor, "cell_size": cell_size}
+
+func local_fires() -> Array[Dictionary]:
+	var found: Array[Dictionary] = []
+	for feature in active_spec.get("features", []):
+		if feature.kind == "checkpoint":
+			found.append(feature)
+	return found
+
+func travel_by_fire(hero: CharacterBody3D, destination: String) -> bool:
+	if not state.has_flag(current_floor, "boss_defeated") or state.checkpoint_floor != current_floor:
+		return false
+	var fire: Node = get_feature(destination)
+	if not is_instance_valid(fire) or fire.data.kind != "checkpoint":
+		return false
+	var cell: Vector2i = fire.data.cell
+	if cell == state.checkpoint_cell or not state.fire_lit(current_floor, cell) or not is_walkable(cell):
+		return false
+	var resting := false
+	for source in local_fires():
+		if source.cell == state.checkpoint_cell and hero.global_position.distance_squared_to(source.position) < 4.0*4.0:
+			resting = true
+	if not resting:
+		return false
+	var saved: bool = state.rest_at_refuge(current_floor, cell)
+	hero.checkpoint_respawn(get_spawn_position())
+	hero.rotation.y = get_spawn_yaw()
+	hero.camera.rotation.x = 0
+	hero.camera.environment = null
+	notify(str(fire.data.label) + ("    •    Journey saved" if saved else "    •    Save failed, retry with F5"))
+	return true
 
 func get_feature(id: String) -> Node:
 	return features.get(id)

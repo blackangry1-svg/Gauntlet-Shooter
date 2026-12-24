@@ -9,7 +9,7 @@ const EnemyScript = preload("res:/" + "/scripts/adventure_enemy.gd")
 const BossScript = preload("res:/" + "/scripts/adventure_boss.gd")
 const ShotScript = preload("res:/" + "/scripts/adventure_hostile_projectile.gd")
 const MAX_REGULAR: int = 8
-const MAX_EARTH_POPULATION: int = 25
+const MAX_FLOOR_POPULATION: int = 25
 const CARDINALS: Array[Vector2i] = [Vector2i.LEFT, Vector2i.RIGHT, Vector2i.UP, Vector2i.DOWN]
 const MAX_PROJECTILES: int = 24
 const MAX_HOSTILE: int = 12
@@ -26,6 +26,9 @@ var current_floor: int = 0
 var stress_awake: bool = false
 var earth_awake_budget: int = 10
 var _earth_trial: bool = false
+var _squads := false
+var _checked_edges := false
+var threatened := false
 var _refuge_active: bool = false
 var _ai_usec: int = 0
 var _ai_max_usec: int = 0
@@ -58,13 +61,25 @@ func configure(adventure_state: Node, adventure_world: Node, adventure_player: N
 func set_quality_budget(value: int) -> void:
 	earth_awake_budget = [8, 10, 12][clampi(value, 0, 2)] if value <= 2 else (8 if value <= 8 else (10 if value <= 10 else 12))
 	if _earth_trial and is_inside_tree():
-		_update_earth_encounters()
+		_update_squads()
 
 func earth_trial_active() -> bool:
 	return _earth_trial
 
+func uses_squads() -> bool:
+	return _squads
+
+func regular_limit() -> int:
+	return earth_awake_budget if _earth_trial else MAX_REGULAR
+
 func is_position_protected(position_value: Vector3) -> bool:
-	return _earth_trial and world.has_method("is_safe_refuge") and world.is_safe_refuge(position_value)
+	return _squads and world.has_method("is_safe_refuge") and world.is_safe_refuge(position_value)
+
+func can_advance(origin: Vector3, step: Vector3) -> bool:
+	var next := origin + step
+	if _checked_edges and not world.can_enemy_enter(next):
+		return false
+	return not is_position_protected(next) or is_position_protected(origin)
 
 func is_player_protected() -> bool:
 	return is_instance_valid(player) and is_position_protected(player.global_position)
@@ -80,7 +95,10 @@ func load_floor(index: int, spec: Dictionary = {}) -> void:
 	enemies.clear()
 	boss = null
 	current_floor = clampi(index, 0, 4)
-	_earth_trial = current_floor == 0 and world.has_method("get_floor_metrics") and float(world.get_floor_metrics(0).get("cell_size", 3.0)) >= 8.0
+	_squads = world.has_method("get_floor_metrics") and float(world.get_floor_metrics(current_floor).get("cell_size", 3.0)) >= 8.0
+	_earth_trial = _squads and current_floor == 0
+	_checked_edges = _squads and world.has_method("can_enemy_enter")
+	threatened = false
 	_refuge_active = false
 	_regular_peak = 0
 	_cap_denied = 0
@@ -95,19 +113,21 @@ func load_floor(index: int, spec: Dictionary = {}) -> void:
 	_think_timer = 0.0
 	if spec.is_empty():
 		spec = world.get_floor_spec(current_floor)
-	var spawns: Array = spec.get("enemy_spawns", [])
-	for i in range(mini(MAX_EARTH_POPULATION if _earth_trial else MAX_REGULAR, spawns.size())):
+	var spawns: Array = spec.get("enemy_spawns", []).duplicate()
+	if _squads:
+		spawns.append_array(spec.get("patrols", []))
+	for i in range(mini(MAX_FLOOR_POPULATION if _squads else MAX_REGULAR, spawns.size())):
 		var entry: Variant = spawns[i]
 		var data: Dictionary = entry if entry is Dictionary else {"position": entry}
 		var id: String = str(data.get("id", "barrow_knight"))
 		var actor = EnemyScript.new()
 		var profile: Dictionary = profile_for(id, current_floor)
-		if _earth_trial:
-			profile["group_id"] = int(data.get("group_id", floori(float(i) / 3.0)))
-			profile["combat_level"] = int(data.get("combat_level", 1))
+		if _squads:
+			profile["group_id"] = int(data.get("group_id", floori(float(i) / 3.0) if _earth_trial else i))
+			profile["combat_level"] = int(data.get("combat_level", 1 if _earth_trial else current_floor + 2))
 			profile["lane_offset"] = data.get("lane_offset", Vector3.ZERO)
-			profile["lane_index"] = i % 3 - 1
-			profile["xp"] = 24
+			profile["lane_index"] = int(data.get("lane_index", i % 3 - 1))
+			profile["xp"] = 24 + current_floor * 4
 		if bool(data.get("hidden", false)):
 			profile["hidden"] = true
 			profile["unlock_flag"] = str(data.get("unlock_flag", "hidden_guardian_awake"))
@@ -141,9 +161,9 @@ func _physics_process(delta: float) -> void:
 	_think_timer = fmod(_think_timer, 0.1)
 	_ai_ticks += 1
 	_refresh_navigation()
-	if _earth_trial:
+	if _squads:
 		var ai_started: int = Time.get_ticks_usec()
-		_update_earth_encounters()
+		_update_squads()
 		_ai_usec = Time.get_ticks_usec() - ai_started
 		_ai_max_usec = maxi(_ai_max_usec, _ai_usec)
 		return
@@ -176,7 +196,7 @@ func _refresh_navigation() -> void:
 		rebuild = rebuild or int(snapshot.get("revision", -1)) != _flow_revision or (snapshot.is_empty() and _flow_age >= 0.5)
 	else:
 		rebuild = rebuild or _flow_age >= 0.5
-	if not rebuild and _earth_trial and _flow_goal_cell != cell and position_value != _last_goal_position:
+	if not rebuild and _squads and _flow_goal_cell != cell and position_value != _last_goal_position:
 		# Two sides of a closed gate can share a logical cell.
 		_last_goal_position = position_value
 		rebuild = _resolve_flow_goal(cell) != _flow_goal_cell
@@ -197,7 +217,7 @@ func _build_flow(target: Vector2i, supplied_snapshot: Dictionary = {}) -> void:
 	_last_goal_position = player.global_position
 	_flow_age = 0.0
 	_flow.clear()
-	_flow_goal_cell = _resolve_flow_goal(target) if _earth_trial else target
+	_flow_goal_cell = _resolve_flow_goal(target) if _squads else target
 	if _nav_is_walkable(_flow_goal_cell):
 		var queue: Array[Vector2i] = [_flow_goal_cell]
 		var head: int = 0
@@ -236,9 +256,9 @@ func navigation_target(position_value: Vector3, actor: Node = null) -> Vector3:
 			best = candidate
 			value = int(_flow[candidate])
 	var target: Vector3 = world.cell_to_world(best)
-	if _earth_trial and is_instance_valid(actor):
+	if _squads and is_instance_valid(actor):
 		if best == cell:
-			if has_cover_clear(position_value, player.global_position):
+			if _target_cell == cell and has_cover_clear(position_value, player.global_position):
 				target = player.global_position
 		else:
 			var center: Vector3 = world.cell_to_world(cell)
@@ -375,7 +395,7 @@ func _within_hearing(first: Vector2i, second: Vector2i) -> bool:
 	return _nav_is_walkable(first + Vector2i(delta.x, 0)) or _nav_is_walkable(first + Vector2i(0, delta.y))
 
 func alert_from_damage(actor: Node) -> void:
-	if not _earth_trial or not is_instance_valid(actor) or is_player_protected():
+	if not _squads or not is_instance_valid(actor) or is_player_protected():
 		return
 	actor.alerted = true
 	actor.pursuing = actor.is_boss or int(actor.profile.get("combat_level", 1)) > hero_combat_rating()
@@ -395,7 +415,8 @@ func _clear_refuge() -> void:
 	_separation_pairs = 0
 	_cap_denied = 0
 
-func _update_earth_encounters() -> void:
+func _update_squads() -> void:
+	threatened = false
 	if is_player_protected() and not stress_awake:
 		if not _refuge_active:
 			_clear_refuge()
@@ -448,15 +469,18 @@ func _update_earth_encounters() -> void:
 			actor.set_awake(false)
 	candidates.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return int(a["priority"]) < int(b["priority"]))
 	var active: Array = []
+	var budget := regular_limit()
 	for i in range(candidates.size()):
 		var actor: Node = candidates[i]["actor"]
-		actor.set_awake(i < earth_awake_budget)
-		if i < earth_awake_budget:
+		actor.set_awake(i < budget)
+		if i < budget:
 			active.append(actor)
-	_cap_denied = maxi(0, candidates.size() - earth_awake_budget)
+	_cap_denied = maxi(0, candidates.size() - budget)
 	_regular_peak = maxi(_regular_peak, active.size())
 	_apply_separation(active)
 	for actor in active:
+		if actor.global_position.distance_squared_to(player.global_position) < 24.0 * 24.0:
+			threatened = true
 		actor.think(0.1)
 	if is_instance_valid(boss) and boss.hp > 0.0:
 		var boss_cell: Vector2i = world.world_to_cell(boss.global_position)
@@ -466,6 +490,7 @@ func _update_earth_encounters() -> void:
 			boss.alerted = true
 			boss.pursuing = true
 		boss.set_awake(boss.alerted and _flow.has(boss_cell))
+		threatened = threatened or (boss.awake and boss.global_position.distance_squared_to(player.global_position) < 32.0 * 32.0)
 		boss.think(0.1)
 		boss_status.emit(str(boss.profile.get("name", "Guardian")), boss.hp, boss.max_hp)
 

@@ -16,6 +16,8 @@ var _jump_buffer: float = 0.0
 signal sight_requested
 
 var state: Node
+var encounters: Node
+var _winded := false
 var hp: float = 120.0
 var max_hp: float = 120.0
 var stamina: float = 100.0
@@ -196,13 +198,18 @@ func _physics_process(delta: float) -> void:
 		movement = stick.limit_length()
 	var direction: Vector3 = (transform.basis * Vector3(movement.x, 0.0, movement.y)).normalized()
 	var speed: float = 4.8
+	var in_danger: bool = encounters == null or encounters.threatened
+	if stamina >= max_stamina * 0.22 or not in_danger:
+		_winded = false
 	if is_diving:
 		direction = (global_basis.x * movement.x + camera.global_basis.z * movement.y).normalized()
 		speed = 2.7 + (0.35 * maxi(0, state.tool_level("tide_charm") - 1) if state != null else 0.0)
-	elif Input.is_action_pressed("adventure_sprint") and movement.length() > 0.1 and stamina > 0.0 and not is_blocking and not is_attacking:
+	elif Input.is_action_pressed("adventure_sprint") and movement.length() > 0.1 and not _winded and not is_blocking and not is_attacking and not is_dodging and not is_guard_broken and (stamina > 0.0 or not in_danger):
 		speed = 7.1
-		stamina = maxf(0.0, stamina - 15.0 * delta)
-		_regen_delay = 0.6
+		if in_danger:
+			stamina = maxf(0.0, stamina - 15.0 * delta)
+			_winded = stamina <= 0.0
+			_regen_delay = 0.6
 	if is_blocking:
 		speed *= 0.65
 	if is_guard_broken:
@@ -269,7 +276,7 @@ func attempt_attack(heavy: bool = false) -> bool:
 		if get_tree().get_nodes_in_group("adventure_projectile").size() >= 24:
 			return false
 		if not state.consume_ammo(weapon):
-			message.emit("No arrows." if weapon == "bow" else "Staff empty. Rest at a checkpoint or buy charges.")
+			message.emit("No arrows." if weapon == "bow" else "Staff empty. Rest at a fire to refill it.")
 			return false
 	stamina -= cost
 	_regen_delay = 0.8

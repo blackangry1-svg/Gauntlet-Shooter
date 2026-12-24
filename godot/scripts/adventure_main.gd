@@ -36,6 +36,7 @@ func _ready() -> void:
 	director.name = "Encounters"
 	add_child(director)
 	director.configure(state, world, player)
+	player.encounters = director
 	hud = HUDScript.new()
 	hud.name = "AdventureHUD"
 	add_child(hud)

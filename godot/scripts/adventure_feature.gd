@@ -186,7 +186,7 @@ func prompt() -> String:
 	if _done() and kind in ["key", "water_key", "chest", "loot", "secret_staff", "secret_spear", "gate", "shortcut", "bridge", "wind_gate", "lost_page"]:
 		return ""
 	match kind:
-		"checkpoint": return "Rest: heal, refill arrows and charges, save checkpoint"
+		"checkpoint": return str(data.label) + "   •   Heal, train and save"
 		"lift_up", "lift_down", "exit": return str(data.get("label", "Use tower lift"))
 		"gate": return "Open key gate" if state.has_flag(world.current_floor, "key_collected") else "Find this floor's key"
 		"shortcut": return str(data.get("hint", "Return passage: find its far-side lever"))
@@ -370,20 +370,25 @@ func interact(player: Node) -> void:
 			else:
 				world.notify("You need " + item.replace("_", " ").capitalize() + ".")
 		"chest":
-			for item in data.get("items", []):
-				state.acquire_item(str(item))
-			state.set_flag(world.current_floor, str(data["flag"]))
-			world.notify("Sword and buckler  ·  Hold Q to guard. Train Strength to 6 at the fire to wield the sword.")
+			if state.has_method("claim_treasure"):
+				state.claim_treasure(str(data.flag), data.items, 16, 0, false, false)
+			else:
+				for item in data.items:
+					state.acquire_item(str(item))
+				state.set_flag(world.current_floor, str(data.flag))
+			world.notify("Sword, buckler and 16 XP    •    Q or LB guards. Train Strength to 6 at a fire.")
 		"loot":
-			state.souls = mini(1000000000, state.souls + 20)
-			if state.has_item("bow"):
-				state.add_ammo("bow", 8)
-			if state.has_item("staff"):
-				state.add_ammo("staff", 3)
-			state.set_flag(world.current_floor, str(data["flag"]))
-			state.set_flag(world.current_floor, "hidden_guardian_awake")
-			state.inventory_changed.emit()
-			world.notify("Recovered 20 Embers and supplies.")
+			if state.has_method("claim_treasure"):
+				state.claim_treasure(str(data.flag), [], 0, 20, true, true)
+			else:
+				state.souls = mini(1000000000, state.souls + 20)
+				if state.has_item("bow"):
+					state.add_ammo("bow", 8)
+				if state.has_item("staff"):
+					state.add_ammo("staff", 3)
+				state.set_flag(world.current_floor, str(data.flag))
+				state.set_flag(world.current_floor, "hidden_guardian_awake")
+			world.notify("20 Embers and supplies. Something stirs in the dark.")
 		"merchant":
 			if not state.has_flag(world.current_floor, "merchant_free"):
 				state.set_flag(world.current_floor, "merchant_free")
@@ -397,6 +402,14 @@ func interact(player: Node) -> void:
 			world.notify(prompt())
 	world.refresh_features()
 
+func _release_seal(state: Node, item: String) -> void:
+	if state.has_method("claim_treasure"):
+		state.claim_treasure(str(data.flag), [item], 0, 0, false, true)
+	else:
+		state.acquire_item(item)
+		state.set_flag(world.current_floor, str(data.flag))
+		state.set_flag(world.current_floor, "hidden_guardian_awake")
+
 func hit_weapon(weapon_id: String) -> void:
 	var state: Node = _state()
 	if state == null:
@@ -408,13 +421,9 @@ func hit_weapon(weapon_id: String) -> void:
 		state.set_flag(2, "bridge_lowered")
 		world.notify("The chain gives way. Cross to the north bank and turn the return winch.")
 	elif kind == "secret_staff" and weapon_id == "staff" and state.has_item("staff") and state.has_item("aether_sight") and not _done():
-		state.acquire_item("sun_seal")
-		state.set_flag(world.current_floor, str(data["flag"]))
-		state.set_flag(world.current_floor, "hidden_guardian_awake")
+		_release_seal(state, "sun_seal")
 		world.notify("The roots burn away. Sun Seal recovered.")
 	elif kind == "secret_spear" and weapon_id == "spear" and state.has_item("spear") and state.has_item("aether_sight") and not _done():
-		state.acquire_item("moon_seal")
-		state.set_flag(world.current_floor, str(data["flag"]))
-		state.set_flag(world.current_floor, "hidden_guardian_awake")
+		_release_seal(state, "moon_seal")
 		world.notify("The long grate mechanism yields the Moon Seal.")
 	world.refresh_features()

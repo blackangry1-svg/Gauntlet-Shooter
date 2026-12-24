@@ -219,7 +219,8 @@ func _run() -> void:
 		expect(world.get_floor_spec(index) == original_specs[index - 1], "floor" + str(index) + " indexed descriptors unchanged after switching")
 		var gate_size := Vector3(8.9, 5.4, 0.5) if wide else Vector3(2.9, 2.7, 0.36)
 		expect(world.get_feature("key_gate").collider.shape.size == gate_size, "floor" + str(index) + " full-width gate")
-		expect(not world.is_safe_refuge(world.get_spawn_position()), "later floors retain original combat rules")
+		expect(world.is_safe_refuge(world.get_spawn_position()), "wide upper-floor shrines also clear pursuit")
+		expect(not world.is_safe_refuge(world.get_spawn_position() + Vector3(7.1,0,0)), "upper refuge radius remains bounded")
 		expect(world.current_floor_node.get_node_or_null("EarthDistantSkyline") == null, "Earth skyline remains floor-local")
 		var walls: MultiMeshInstance3D = world.current_floor_node.get_node("MazeWalls")
 		if index == 3:

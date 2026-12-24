@@ -45,7 +45,7 @@ func configure(owner_director: Node, data: Dictionary, stage: int = 0) -> void:
 func _ready() -> void:
 	add_to_group("adventure_enemy")
 	collision_layer = 2
-	collision_mask = 3 if director.earth_trial_active() else 1
+	collision_mask = 3 if director.uses_squads() else 1
 	_shape = CollisionShape3D.new()
 	var capsule = CapsuleShape3D.new()
 	capsule.radius = 0.8 if is_boss else float(profile.get("radius", 0.38))
@@ -226,6 +226,8 @@ func set_awake(value: bool) -> void:
 		return
 	if phase == Phase.DEAD:
 		return
+	if awake == value and is_physics_processing() == value and (value or phase == Phase.SLEEP):
+		return
 	awake = value
 	set_physics_process(value)
 	if value and phase == Phase.SLEEP:
@@ -262,7 +264,7 @@ func think(_delta: float) -> void:
 	var player_position: Vector3 = director.player.global_position
 	var distance: float = global_position.distance_to(player_position)
 	var attack_range: float = float(profile.get("range", 2.1))
-	if director.earth_trial_active():
+	if director.uses_squads():
 		if _navigation_revision != director._flow_build_count:
 			_navigation_revision = director._flow_build_count
 			_waypoint = Vector3.ZERO
@@ -276,7 +278,7 @@ func think(_delta: float) -> void:
 				return
 	if distance <= attack_range and _cooldown <= 0.0 and director.has_cover_clear(global_position, player_position):
 		begin_attack(choose_attack())
-	elif _waypoint == Vector3.ZERO or global_position.distance_to(_waypoint) < 0.26:
+	elif _waypoint == Vector3.ZERO or global_position.distance_to(_waypoint) < 0.26 or (director.uses_squads() and distance < 12.8):
 		_waypoint = director.navigation_target(global_position, self)
 
 func choose_attack() -> Dictionary:
@@ -347,7 +349,7 @@ func _physics_process(delta: float) -> void:
 			if _timer <= 0.0:
 				phase = Phase.CHASE
 				_visual.rotation.x = 0.0
-	if director.earth_trial_active() and not director.is_position_protected(global_position) and director.is_position_protected(global_position + velocity * delta):
+	if director.uses_squads() and (velocity.x != 0.0 or velocity.z != 0.0) and not director.can_advance(global_position, velocity * delta):
 		velocity.x = 0.0
 		velocity.z = 0.0
 		if phase == Phase.ACTIVE:
@@ -370,7 +372,7 @@ func _move_to_waypoint() -> void:
 	if offset.length() <= 0.16 and separation.length_squared() < 0.01:
 		return
 	var heading: Vector3 = offset.normalized()
-	if director.earth_trial_active():
+	if director.uses_squads():
 		heading = (heading + separation).normalized()
 	var move_speed: float = float(profile.get("speed", 2.3))
 	velocity.x = heading.x * move_speed
@@ -442,6 +444,9 @@ func _finish_attack() -> void:
 	_bursts_left = 0
 
 func take_damage(amount: float, stagger: float = 0.0, source_position: Vector3 = Vector3.ZERO) -> void:
+	# Judge a flying shot by where the hero fired it, even after taking cover.
+	if director.uses_squads() and director.is_position_protected(source_position):
+		return
 	if not _revealed or phase == Phase.DEAD or amount <= 0.0:
 		return
 	var actual_damage: float = amount
@@ -464,7 +469,7 @@ func take_damage(amount: float, stagger: float = 0.0, source_position: Vector3 =
 		_timer = clampf(stagger * (1.6 if is_boss else 1.0), 0.2, 1.2)
 		_posture = 0.0
 		_cue.visible = false
-	if director.earth_trial_active():
+	if director.uses_squads():
 		director.alert_from_damage(self)
 	else:
 		set_awake(true)

@@ -69,6 +69,12 @@ func _defeat_guardian(index: int) -> void:
 	var guardian: Node = director.boss
 	_check("actual stage guardian exists", is_instance_valid(guardian))
 	if is_instance_valid(guardian):
+		var entry: Vector3 = world.cell_to_world(Vector2i(1,1))
+		var previous: float = guardian.hp
+		guardian.take_damage(100000.0, 1.0, entry)
+		_check("a shot launched from sanctuary cannot farm a guardian", guardian.hp == previous)
+		actor.global_position = guardian.global_position + Vector3(0, 0.05, 1.8)
+		_check("the guardian court is hostile", not director.is_player_protected())
 		guardian.take_damage(100000.0, 1.0, actor.global_position)
 	_check("guardian death callback commits persistent victory", state.has_flag(index, "boss_defeated"))
 	await physics_frame

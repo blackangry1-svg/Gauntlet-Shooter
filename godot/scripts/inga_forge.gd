@@ -40,3 +40,29 @@ func build() -> void:
 			ward.gem(a+rise,0.105,Color("ffcd76"),1.38)
 			ward.beam(a+Vector3.UP*0.06,a+rise,0.034,Color("83509e"))
 	ward.bake(fetters,"Fetters",35.0)
+
+# Use actual trained damage, so a tier preview also reflects today's attributes.
+static func offer(state: Node, id: String) -> String:
+	var tier: int = state.tool_level(id)
+	var cost: int = state.upgrade_cost(id)
+	var title: String = id.replace("_"," ").capitalize()
+	if cost == 0:
+		return title+"   III    •    Fully improved"
+	var effect := ""
+	if id in state.WEAPONS:
+		var now: Dictionary = state.weapon_at_tier(id,tier)
+		var after: Dictionary = state.weapon_at_tier(id,tier+1)
+		effect = "Hit %d/%d → %d/%d" % [roundi(now.damage),roundi(now.heavy_damage),roundi(after.damage),roundi(after.heavy_damage)]
+	else:
+		match id:
+			"buckler":
+				effect = "Block %d%% → %d%%" % [55+10*tier,65+10*tier]
+			"tide_charm":
+				effect = "Swim +0.35 m/s"
+			"ember_sigil":
+				effect = "Lava hits −7 HP"
+			"gale_mantle":
+				effect = "Dodge −4 stamina"
+			"aether_sight":
+				effect = "Map +1 tile"
+	return "%s %s   ·   %s   ·   %d Embers" % [title,"I" if tier == 1 else "II",effect,cost]

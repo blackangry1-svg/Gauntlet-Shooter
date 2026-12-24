@@ -153,14 +153,12 @@ func _fire() -> void:
 	drum(Vector3.UP*0.05,0.49,0.25,0.19,IRON)
 	drum(Vector3.UP*0.15,0.5,0.5,0.046,GOLD)
 	drum(Vector3.UP*0.19,0.409,0.42,0.035,FIRE)
-	for i in range(7):
-		var side := Vector3(sin(i*TAU/7.0),0,cos(i*TAU/7.0))
-		var h := 0.26 + (i%3)*0.107
-		drum(side*0.207 + Vector3.UP*(0.19+h*0.5),0.014,0.143,h,Color("ff9335"))
-		drum(side*0.222 + Vector3.UP*0.31,0.032,0.092,0.22,EDGE)
-		jewel(side*0.244 + Vector3.UP*(h+0.37+i*0.053),0.019,0.067,GOLD)
-	drum(Vector3.UP*0.52,0.007,0.21,0.72,Color("ffd278"))
-	drum(Vector3.UP*0.39,0.032,0.23,0.42,Color("fff5a4"))
+	for i in range(8):
+		var theta := i*TAU/8.0
+		var side := Vector3(sin(theta),0,cos(theta))
+		block(side*0.44+Vector3.UP*0.165, Vector3(0.065,0.20,0.065),GOLD,Basis(Vector3.UP,theta))
+		jewel(side*0.467+Vector3.UP*0.282,0.055,0.126,EDGE)
+		block(side*0.255+Vector3.UP*0.22,Vector3(0.135,0.09,0.16),OAK,Basis(Vector3.UP,theta))
 
 func _lift(kind: String) -> void:
 	var ink := TEAL if kind == "lift_down" else VIOLET

@@ -39,6 +39,14 @@ func _button(key: Key) -> void:
 		Input.parse_input_event(event)
 		await _frames(2)
 
+func _pad(code: JoyButton) -> void:
+	for press in [true,false]:
+		var event := InputEventJoypadButton.new()
+		event.pressed = press
+		event.button_index = code
+		Input.parse_input_event(event)
+		await _frames(2)
+
 func _write_fixture(file_name: String, data: String) -> void:
 	var file := FileAccess.open(file_name,FileAccess.WRITE)
 	file.store_string(data)
@@ -81,7 +89,12 @@ func _trial_book() -> void:
 	await _button(KEY_DOWN)
 	check(root.gui_get_focus_owner() == title.slots[1], "navigate to second book")
 	await _shot("01_new")
-	await _button(KEY_ENTER)
+	await _pad(JOY_BUTTON_DPAD_UP)
+	check(root.gui_get_focus_owner() == title.slots[0], "D-pad up returns to first book")
+	await _pad(JOY_BUTTON_DPAD_DOWN)
+	check(root.gui_get_focus_owner() == title.slots[1], "D-pad down selects second book")
+	if root.gui_get_focus_owner() == title.slots[1]:
+		await _pad(JOY_BUTTON_A)
 	await _frames(8)
 	check(not state.awaiting_book and state.save_path == alternate and FileAccess.file_exists(alternate),"selection creates only its own profile")
 	check(not state.select_book(0) and not is_instance_valid(game.books) and game.world != null,"no duplicate selection or retained menu")

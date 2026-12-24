@@ -65,6 +65,17 @@ func _ready() -> void:
 		build_visuals()
 	_build_cue()
 	_ground_contact()
+	if bool(profile.get("keeper",false)):
+		var mantle := Label3D.new()
+		mantle.text = str(profile.name)
+		mantle.position.y = 2.54
+		mantle.font_size = 32
+		mantle.pixel_size = 0.0045
+		mantle.modulate = Color("ffda7c") if floor_index == 0 else Color("c6edff")
+		mantle.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		mantle.visibility_range_begin = 5.0
+		mantle.visibility_range_end = 17.0
+		add_child(mantle)
 	set_revealed(not bool(profile.get("hidden", false)))
 	set_awake(false)
 

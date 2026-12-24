@@ -78,9 +78,7 @@ func _ready() -> void:
 	collision_mask = 3
 	if state == null:
 		configure(get_tree().root.get_node_or_null("Adventure"))
-	sync_character_stats()
-	hp = max_hp
-	stamina = max_stamina
+	heal_to_full()
 	_setup_inputs()
 	var collision: CollisionShape3D = CollisionShape3D.new()
 	var capsule: CapsuleShape3D = CapsuleShape3D.new()
@@ -458,7 +456,7 @@ func heal_to_full() -> void:
 	sync_character_stats()
 	hp = max_hp
 	stamina = max_stamina
-	flasks = 3
+	flasks = state.flask_capacity() if state != null and state.has_method("flask_capacity") else 3
 	stats_changed.emit()
 
 func use_healing() -> bool:

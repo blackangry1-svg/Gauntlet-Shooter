@@ -10,10 +10,14 @@ var _time := 0.0
 var _span := 0.0
 var _flash := 0.0
 var actor_id := ""
+var _tint := Color.WHITE
 
 func fit(enemy: CharacterBody3D) -> bool:
 	var boss: bool = enemy.is_boss
-	actor_id = GUARDIANS[enemy.floor_index] if boss else str(enemy.profile.get("id", ""))
+	actor_id = GUARDIANS[enemy.floor_index] if boss else str(enemy.profile.get("portrait",enemy.profile.get("id","")))
+	if enemy.profile.get("keeper",false):
+		_tint = Color(1.32,1.14,0.70) if enemy.floor_index == 0 else Color(0.72,1.15,1.48)
+		modulate = _tint
 	var path := ROOT + actor_id + ".png"
 	if not ResourceLoader.exists(path):
 		return false
@@ -59,4 +63,4 @@ func pose(row: int, delta: float, remaining: float) -> void:
 		frame = next
 	if _flash > 0.0:
 		_flash = maxf(0.0, _flash - delta)
-		modulate = Color.WHITE.lerp(Color(1.85, 0.54, 0.48), _flash / 0.115)
+		modulate = _tint.lerp(Color(1.85, 0.54, 0.48), _flash / 0.115)

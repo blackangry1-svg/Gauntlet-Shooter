@@ -8,7 +8,7 @@ args = parser.parse_args()
 engine = str(Path(args.godot).resolve())
 output = ROOT / ".codex-local" / "aether" / "integrated"
 output.mkdir(parents=True, exist_ok=True)
-scripts = ["test_suite", "test_adventure_state", "test_adventure_world", "test_adventure_combat", "test_adventure_campaign", "test_adventure_progression", "test_earth_width", "test_bellcourt", "test_water_lake", "test_fire_lake", "test_wind_chasm", "test_aether", "test_adventure_art", "test_pilgrim_roads", "test_guardian_courts", "test_quest_trail", "test_journey_books"]
+scripts = ["test_suite", "test_adventure_state", "test_adventure_world", "test_adventure_combat", "test_adventure_campaign", "test_adventure_progression", "test_earth_width", "test_bellcourt", "test_water_lake", "test_fire_lake", "test_wind_chasm", "test_aether", "test_adventure_art", "test_pilgrim_roads", "test_guardian_courts", "test_quest_trail", "test_journey_books", "test_fireside"]
 records = []
 for name in scripts:
     start = time.monotonic()
@@ -17,7 +17,7 @@ for name in scripts:
         records.append({"check": name, "passed": False, "reason": "missing script"})
         continue
     command = [engine, "--headless", "--path", str(ROOT / "godot"), "--script", str(script), "--log-file", str(output / (name + "_engine.log")), "--", "--adventure-save=" + str(output / (name + "_autoload.json")), "--test-save=" + str(output / (name + "_fixture.json"))]
-    if name in {"test_aether", "test_adventure_art", "test_pilgrim_roads", "test_guardian_courts", "test_quest_trail", "test_journey_books"}:
+    if name in {"test_aether", "test_adventure_art", "test_pilgrim_roads", "test_guardian_courts", "test_quest_trail", "test_journey_books", "test_fireside"}:
         command[1:1] = ["--fixed-fps", "60"]
     if name == "test_journey_books":
         command.extend(["--choose-journey", "--adventure-low-power"])
@@ -29,7 +29,7 @@ for name in scripts:
         errors = re.findall(r"(?m)^(?:SCRIPT ERROR|ERROR):.*$", text)
         warnings = re.findall(r"(?m)^WARNING:.*$", text)
         failures = re.findall(r"(?m)^FAIL(?:ED)?\b.*$", text)
-        summaries = re.findall(r"(?m)^(?:TEST RESULTS|ADVENTURE(?: CONTRACT RESULTS| CAMPAIGN RESULTS| PROGRESSION|_WORLD_TESTS|_COMBAT_RESULT)|EARTH_WIDTH_TESTS|BELLCOURT_RESULT|WATER_LAKE_RESULT|FIRE_LAKE_RESULT|WIND_CHASM_RESULT|AETHER_RESULT|ATLAS_RESULT|ROADS_RESULT|COURT_RESULT|TRAIL_RESULT|BOOK_RESULT).*[^\r\n]", text)
+        summaries = re.findall(r"(?m)^(?:TEST RESULTS|ADVENTURE(?: CONTRACT RESULTS| CAMPAIGN RESULTS| PROGRESSION|_WORLD_TESTS|_COMBAT_RESULT)|EARTH_WIDTH_TESTS|BELLCOURT_RESULT|WATER_LAKE_RESULT|FIRE_LAKE_RESULT|WIND_CHASM_RESULT|AETHER_RESULT|ATLAS_RESULT|ROADS_RESULT|COURT_RESULT|TRAIL_RESULT|BOOK_RESULT|FIRESIDE_RESULT).*[^\r\n]", text)
         record = {"check": name, "passed": result.returncode == 0 and not errors and not failures and bool(summaries), "exit_code": result.returncode, "seconds": round(time.monotonic()-start,3), "errors": errors, "warnings": warnings, "failures": failures, "summaries": summaries[-3:]}
     except subprocess.TimeoutExpired:
         record = {"check": name, "passed": False, "reason": "timeout"}

@@ -48,7 +48,11 @@ var last_cell := Vector2i(-99, -99)
 var last_reveal_radius: int = -1
 var last_hp: float = 120.0
 var quality_index: int = 1
+var controls_hint: Label
 var show_fps: bool = false
+var _sample_start := 0
+var _delivery_frames := 0
+var _frame_ms := 0.0
 var shop: PanelContainer
 var shop_list: VBoxContainer
 var shop_title: Label
@@ -180,9 +184,10 @@ func _ready() -> void:
 	_button(column, "Show performance (F9)", func(): show_fps = not show_fps)
 	_button(column, "Save and quit", _save_and_quit)
 	var hint := Label.new()
+	controls_hint = hint
 	hint.add_theme_font_size_override("font_size",14)
 	hint.add_theme_color_override("font_color",Trim.PARCHMENT)
-	hint.text = "WASD move    Shift run    C jump    Space dodge\nLeft / right mouse for light / heavy attacks\nE interact    Q guard    F heal    1–5 weapons\nR Sight    G trail    Tab map & controls    F5 save"
+	_control_legend()
 	hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	column.add_child(hint)
 	save_status = Label.new()
@@ -194,6 +199,7 @@ func _ready() -> void:
 	shop_row.add_theme_constant_override("separation",18)
 	shop.add_child(shop_row)
 	portrait = TextureRect.new()
+	portrait.texture = load("res:/" + "/assets/ui/smith_v1.png")
 	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	portrait.custom_minimum_size = Vector2(264,396)
@@ -308,7 +314,7 @@ func _input(event: InputEvent) -> void:
 	else:
 		return
 	if end_screen.visible:
-		if key in [KEY_ESCAPE, KEY_ENTER] or button in [JOY_BUTTON_B, JOY_BUTTON_START]:
+		if key == KEY_ESCAPE or button in [JOY_BUTTON_B, JOY_BUTTON_START]:
 			_close_end()
 		else:
 			return
@@ -327,10 +333,14 @@ func _input(event: InputEvent) -> void:
 	elif key == KEY_G or button == JOY_BUTTON_DPAD_DOWN:
 		if menu.visible or shop.visible or refuge.visible:
 			return
-		compass.enabled = not compass.enabled
-		compass.invalidate()
+		if not compass.lead.is_empty():
+			compass.dismiss()
+			show_message("Detour ended. The trail returns to your quest." if compass.enabled else "Detour ended.")
+		else:
+			compass.enabled = not compass.enabled
+			compass.invalidate()
+			show_message("A golden trail marks the next turns on your map." if compass.enabled else "Your footsteps are your own.")
 		timer = 0.0
-		show_message("A golden trail marks the next turns on your map." if compass.enabled else "Your footsteps are your own.")
 	elif key == KEY_F5:
 		_save_journey()
 	elif key == KEY_F9:
@@ -348,6 +358,12 @@ func _focus_in(container: Node) -> void:
 			child.grab_focus()
 			return
 
+func _control_legend() -> void:
+	if controller:
+		controls_hint.text = "Sticks move / look    L3 run    R3 jump\nRB / Y strike    LB guard    B dodge\nA use    X heal    D-pad left / right equip\nD-pad up Sight    Down trail    Back map"
+	else:
+		controls_hint.text = "WASD move    Shift run    C jump    Space dodge\nLeft / right mouse for light / heavy attacks\nE interact    Q guard    F heal    1–5 weapons\nR Sight    G trail    Tab map & controls    F5 save"
+
 func _toggle_pause() -> void:
 	if refuge.visible:
 		_close_refuge()
@@ -364,6 +380,7 @@ func _toggle_pause() -> void:
 	get_tree().paused = menu.visible
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE if menu.visible else Input.MOUSE_MODE_CAPTURED
 	if menu.visible:
+		_control_legend()
 		_focus_in(menu)
 
 func _cycle_quality() -> void:
@@ -398,6 +415,20 @@ func refresh_floor() -> void:
 	title.text = str(state.current_floor + 1) + " / 5  •  " + str(spec.get("name", "Labyrinth"))
 
 func _process(delta: float) -> void:
+	if show_fps:
+		var clock := Time.get_ticks_usec()
+		if _sample_start == 0:
+			_sample_start = clock
+		else:
+			_delivery_frames += 1
+			if clock - _sample_start >= 500000:
+				_frame_ms = float(clock - _sample_start)/(1000.0*_delivery_frames)
+				_sample_start = clock
+				_delivery_frames = 0
+	elif _sample_start != 0:
+		_sample_start = 0
+		_delivery_frames = 0
+		_frame_ms = 0.0
 	backdrop.visible = get_tree().paused
 	notice_time = maxf(0, notice_time - delta)
 	notice.visible = notice_time > 0 and not get_tree().paused
@@ -425,6 +456,13 @@ func _process(delta: float) -> void:
 	var goal: String = _objective()
 	if compass.enabled and not compass.objective.is_empty():
 		goal = (compass.bearing + "    •    " if not compass.bearing.is_empty() else "") + compass.objective
+	if compass.lead.is_empty() and state.current_floor in [0,2] and state.has_flag(3,"boss_defeated"):
+		var sun: bool = state.current_floor == 0
+		var ward: Node3D = world.get_feature("sun_roots" if sun else "moon_grate")
+		if ward and ward._done() and player.global_position.distance_squared_to(ward.global_position) < 14.0*14.0:
+			goal = "Use the arch at the seal to return to the entrance fire." if state.seal_road_open(state.current_floor) else ("Sun Seal won" if sun else "Moon Seal won") + "   ·   Defeat the Warden for a shortcut home."
+			if notice.text in ["Sun Seal recovered.","Moon Seal recovered."]:
+				notice_time = 0.0
 	objective.text = goal
 	objective.visible = not get_tree().paused and not boss_health.visible
 	_combat_readout()
@@ -432,7 +470,7 @@ func _process(delta: float) -> void:
 	fps_label.visible = show_fps
 	if show_fps:
 		var count: int = director.active_enemy_count()
-		fps_label.text = str(Engine.get_frames_per_second()) + " FPS  •  CPU " + str(snappedf(Performance.get_monitor(Performance.TIME_PROCESS) * 1000, 0.1)) + " ms\n" + str(count) + " active enemies  •  " + str(director.projectile_count()) + " projectiles"
+		fps_label.text = ("%.0f FPS  •  %.1f ms/frame\n" % [1000.0/_frame_ms,_frame_ms] if _frame_ms > 0.0 else "Measuring frames…\n") + str(count) + " active enemies  •  " + str(director.projectile_count()) + " projectiles"
 	if journal.visible:
 		var text := "HERO LEVEL " + str(state.hero_level) + "  •  " + _xp_progress() + "\nSTR " + str(state.attribute_value("strength")) + "  DEX " + str(state.attribute_value("dexterity")) + "  FOCUS " + str(state.attribute_value("focus")) + "\nRest at a refuge to raise one attribute.\n\nARSENAL & RELICS\n\n"
 		for id in ["driftwood", "sword", "bow", "staff", "spear"]:
@@ -446,7 +484,11 @@ func _process(delta: float) -> void:
 				text += id.replace("_", " ").capitalize() + tier_text + "\n"
 		if state.has_item("buckler"):
 			text += "\nRaise the buckler just before a bolt hits to return it. Hold guard to soften frontal blows.\n"
-		inventory.text = "CURRENT TASK\n" + _objective() + "\n\n" + _return_notes() + text + "\nFIELD CONTROLS\nE / A   Use    F / X   Heal    Q / LB   Guard\nLeft / right mouse or RB / Y   Attack\nSpace / B   Dodge    C / R3   Jump\nShift / L3   Sprint    1–5 / left, right   Gear\nR / D-pad up   Sight    G / D-pad down   Trail\nPgUp / PgDn or LB / RB   Scroll this page"
+		var task: String = _objective()
+		if not compass.lead.is_empty():
+			task = compass.objective + "\n" + ("D-pad down" if controller else "G") + "   End detour\n\nMAIN QUEST\n" + task
+		text += "\nFireside tales   •   %d / 5 caches\nRest with %d flasks. Find two caches for a fourth flask and all five for a fifth. Ask about Inga at a fire.\n" % [state.caches_found(),state.flask_capacity()]
+		inventory.text = "CURRENT TASK\n" + task + "\n\n" + _return_notes() + text + "\nFIELD CONTROLS\nE / A   Use    F / X   Heal    Q / LB   Guard\nLeft / right mouse or RB / Y   Attack\nSpace / B   Dodge    C / R3   Jump\nShift / L3   Sprint    1–5 / left, right   Gear\nR / D-pad up   Sight    G / D-pad down   Trail\nPgUp / PgDn or LB / RB   Scroll this page"
 
 func map_reveal_radius() -> int:
 	if not state.has_item("aether_sight"):
@@ -612,8 +654,6 @@ func _save_and_quit() -> void:
 	get_tree().quit()
 
 func show_merchant() -> void:
-	if portrait.texture == null:
-		portrait.texture = load("res:/" + "/assets/ui/smith_v1.png")
 	refuge.visible = false
 	menu.visible = false
 	journal.visible = false
@@ -628,7 +668,8 @@ func _close_shop() -> void:
 	get_tree().paused = false
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 
-func _refresh_shop() -> void:
+func _refresh_shop(prefer := "") -> void:
+	var pick: Button
 	for child in shop_list.get_children():
 		shop_list.remove_child(child)
 		child.queue_free()
@@ -638,18 +679,24 @@ func _refresh_shop() -> void:
 		if not state.has_item(id):
 			continue
 		var cost: int = state.upgrade_cost(id)
-		var caption: String = id.replace("_", " ").capitalize() + "  •  Tier " + str(state.tool_level(id))
-		caption += "  →  " + str(cost) + " Embers" if cost > 0 else "  •  Fully improved"
+		var caption: String = preload("res:/" + "/scripts/inga_forge.gd").offer(state,id)
 		var button: Button = _button(shop_list, caption, _buy_upgrade.bind(id))
+		button.add_theme_font_size_override("font_size",15)
 		button.disabled = cost <= 0 or state.souls < cost
+		if not button.disabled and (id == prefer or (pick == null and not prefer.is_empty())):
+			pick = button
+	if is_instance_valid(pick):
+		pick.grab_focus()
+	elif not prefer.is_empty():
+		_focus_in(shop)
 
 func _buy_upgrade(id: String) -> void:
 	if state.upgrade_tool(id):
 		show_message(id.replace("_", " ").capitalize() + " improved.")
 	else:
 		show_message("More Embers are needed, or this tool is fully improved.")
-	_refresh_shop()
-	_focus_in(shop)
+	_refresh_shop(id)
+	smith_advice.text = "Hit shows light / heavy damage. Your current attributes count toward both."
 
 func _requirement_text(id: String) -> String:
 	var requirements: Dictionary = state.weapon_requirements(id)

@@ -18,7 +18,29 @@ var pending_floor: int = -1
 var state: Node
 var books: CanvasLayer
 
+# The title opens before a hero exists. Preserve existing bindings and provide
+# the same pad navigation for the books, refuge, forge and ending.
+func _bind_menus() -> void:
+	var keys := {"ui_accept":JOY_BUTTON_A, "ui_cancel":JOY_BUTTON_B,
+		"ui_up":JOY_BUTTON_DPAD_UP, "ui_down":JOY_BUTTON_DPAD_DOWN,
+		"ui_left":JOY_BUTTON_DPAD_LEFT, "ui_right":JOY_BUTTON_DPAD_RIGHT}
+	for action: String in keys:
+		var button := InputEventJoypadButton.new()
+		button.device = -1
+		button.button_index = keys[action]
+		if not InputMap.action_has_event(action,button):
+			InputMap.action_add_event(action,button)
+		if action in ["ui_accept","ui_cancel"]:
+			continue
+		var axis := InputEventJoypadMotion.new()
+		axis.device = -1
+		axis.axis = JOY_AXIS_LEFT_Y if action in ["ui_up","ui_down"] else JOY_AXIS_LEFT_X
+		axis.axis_value = -1.0 if action in ["ui_up","ui_left"] else 1.0
+		if not InputMap.action_has_event(action,axis):
+			InputMap.action_add_event(action,axis)
+
 func _ready() -> void:
+	_bind_menus()
 	state = get_tree().root.get_node("Adventure")
 	var legacy: Node = get_tree().root.get_node_or_null("Global")
 	if legacy != null:

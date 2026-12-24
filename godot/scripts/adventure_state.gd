@@ -411,7 +411,24 @@ func get_combat_rating() -> int:
 func get_character_stats() -> Dictionary:
 	return {"hero_level": hero_level, "experience": experience, "attributes": hero_attributes.duplicate(true), "max_hp": 120.0 + 4.0 * (hero_level - 1) + 2.0 * (attribute_value("strength") - 5), "max_stamina": 100.0 + 2.0 * (hero_level - 1) + 2.0 * (attribute_value("dexterity") - 5), "combat_rating": get_combat_rating()}
 
-func award_combat_reward(embers: int, xp: int, ammo_rewards: Dictionary = {}) -> bool:
+func seal_road_open(floor: int) -> bool:
+	if floor not in [0,2] or not has_flag(floor,"boss_defeated") or not has_flag(floor,"keeper_fallen"):
+		return false
+	return has_item("sun_seal") and has_flag(0,"sun_secret") if floor == 0 else has_item("moon_seal") and has_flag(2,"moon_secret")
+
+func caches_found() -> int:
+	var total := 0
+	for floor in 5:
+		total += int(has_flag(floor,"supply_cache"))
+	return total
+
+func flask_capacity() -> int:
+	var count := caches_found()
+	return 5 if count == 5 else (4 if count >= 2 else 3)
+
+func award_combat_reward(embers: int, xp: int, ammo_rewards: Dictionary = {}, keeper := false) -> bool:
+	if keeper and (current_floor not in [0,2] or has_flag(current_floor,"keeper_fallen")):
+		return false
 	if embers < 0 or xp < 0:
 		return false
 	var previous_arrows: int = arrows
@@ -425,6 +442,8 @@ func award_combat_reward(embers: int, xp: int, ammo_rewards: Dictionary = {}) ->
 		return false
 	souls = mini(1000000000, souls + embers)
 	experience = mini(1000000000, experience + xp)
+	if keeper:
+		_floors[current_floor]["keeper_fallen"] = true
 	_changed(ammo_changed)
 	return true
 
@@ -439,13 +458,16 @@ func _attribute_damage_multiplier(id: String) -> float:
 	return 1.0 + 0.035 * maxf(0.0, governing - 5.0)
 
 func weapon_def(id: String) -> Dictionary:
+	return weapon_at_tier(id,tool_level(id))
+
+func weapon_at_tier(id: String, tier: int) -> Dictionary:
 	if not WEAPON_DATA.has(id):
 		return {}
 	var definition: Dictionary = WEAPON_DATA[id].duplicate(true)
-	var multiplier: float = (1.0 + 0.25 * maxi(0, tool_level(id) - 1)) * _attribute_damage_multiplier(id)
+	var multiplier: float = (1.0 + 0.25 * maxi(0, tier - 1)) * _attribute_damage_multiplier(id)
 	definition["damage"] = float(definition["damage"]) * multiplier
 	definition["heavy_damage"] = float(definition["heavy_damage"]) * multiplier
-	definition["level"] = tool_level(id)
+	definition["level"] = tier
 	return definition
 
 func has_flag(floor: int, id: String) -> bool:

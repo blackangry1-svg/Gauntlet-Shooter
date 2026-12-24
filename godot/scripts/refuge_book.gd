@@ -1,6 +1,9 @@
 extends RefCounted
 
 const Trim = preload("res:/" + "/scripts/atlas_trim.gd")
+const Stories = preload("res:/" + "/scripts/fireside.gd")
+var stories: Stories
+var listen: Button
 const PASSAGES := [
 	"Salt still clings to your cloak. In the roots beyond the court, a golden seal waits for a wizard’s flame.",
 	"A bell is tolling underwater. Dive from the eastern landing and follow the lights to the old sluice.",
@@ -30,6 +33,9 @@ func build(hud: CanvasLayer) -> void:
 	row.add_theme_constant_override("separation",18)
 	hud.refuge.add_child(row)
 	illustration = TextureRect.new()
+	# The first rest is also a real checkpoint write. Decode the painting once
+	# during scene setup, before the hero takes control.
+	illustration.texture = load("res:/" + "/assets/ui/hearth_v1.png")
 	illustration.custom_minimum_size = Vector2(267,401)
 	illustration.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	illustration.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -67,7 +73,16 @@ func build(hud: CanvasLayer) -> void:
 		hud.refuge_buttons[attribute] = hud._button(button_row, attribute, hud._buy_level.bind(attribute))
 	study = hud._button(panel,"Attune seal weapons",_study.bind(hud))
 	travel = hud._button(panel,"Kindled fires",_switch_page.bind(hud,true))
-	hud._button(panel,"Return to the labyrinth",hud._close_refuge)
+	var choices := HBoxContainer.new()
+	panel.add_child(choices)
+	stories = Stories.new()
+	listen = hud._button(choices,"Fireside tales",stories.open.bind(hud,self))
+	var leave: Button = hud._button(choices,"Return to the maze",hud._close_refuge)
+	for button: Button in [listen,leave]:
+		button.custom_minimum_size = Vector2(200,43)
+		button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stories.hide()
+	right.add_child(stories)
 	journey = VBoxContainer.new()
 	journey.hide()
 	right.add_child(journey)
@@ -82,6 +97,7 @@ func build(hud: CanvasLayer) -> void:
 	hud.refuge.hide()
 
 func _switch_page(hud: CanvasLayer, show_travel: bool) -> void:
+	stories.hide()
 	panel.visible = not show_travel
 	journey.visible = show_travel
 	hud._focus_in(hud.refuge)
@@ -89,8 +105,6 @@ func _switch_page(hud: CanvasLayer, show_travel: bool) -> void:
 func refresh(hud: CanvasLayer) -> void:
 	var state: Node = hud.state
 	var index: int = state.current_floor
-	if illustration.texture == null:
-		illustration.texture = load("res:/" + "/assets/ui/hearth_v1.png")
 	heading.text = "The refuge"
 	destination_count = 0
 	for child in fire_list.get_children():
@@ -104,6 +118,7 @@ func refresh(hud: CanvasLayer) -> void:
 			hud._button(fire_list,str(fire.label),_travel.bind(hud,fire.id))
 	travel.text = "Travel between kindled fires" if destination_count else ("Rest at another fire to connect it" if state.has_flag(index,"boss_defeated") else "Travel opens after the guardian falls")
 	travel.disabled = destination_count == 0
+	listen.text = "Tales & forge" if state.has_flag(index,"merchant_free") else "Fireside tales"
 	var can_gain: bool = state.can_level_up()
 	hud.refuge_summary.text = "LEVEL %d     •     %s\n%s" % [state.hero_level,hud._xp_progress(),"Rested and saved" if state.last_checkpoint_saved else "Save failed. Retry with F5."]
 	note.text = PASSAGES[index]

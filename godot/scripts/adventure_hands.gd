@@ -21,6 +21,9 @@ func _ready() -> void:
 		art.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 		art.visible = false
 		add_child(art)
+	# Keep only the six small first-person sheets, ready to switch in combat.
+	for id in ["driftwood","broadsword","shield","bow","staff","spear"]:
+		_sheet(id)
 	weapon.hframes = 4
 	shield.hframes = 3
 

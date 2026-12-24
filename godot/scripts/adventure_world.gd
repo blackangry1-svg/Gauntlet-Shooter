@@ -325,6 +325,22 @@ func local_fires() -> Array[Dictionary]:
 			found.append(feature)
 	return found
 
+func take_seal_road(hero: CharacterBody3D, ward: Node3D) -> bool:
+	if not is_instance_valid(hero) or not is_instance_valid(ward) or state.current_floor != current_floor or not state.seal_road_open(current_floor):
+		return false
+	if ward != get_feature("sun_roots" if current_floor == 0 else "moon_grate") or not ward._within_reach(hero) or hero.hp <= 0.0:
+		return false
+	var entry: Node = get_feature("checkpoint")
+	if not is_instance_valid(entry) or not is_walkable(entry.data.cell):
+		return false
+	var saved: bool = state.rest_at_refuge(current_floor,entry.data.cell)
+	hero.checkpoint_respawn(get_spawn_position())
+	hero.rotation.y = get_spawn_yaw()
+	hero.camera.rotation.x = 0.0
+	hero.camera.environment = null
+	notify("Back at the entrance fire. The lifts are behind you." if saved else "Back at the entrance. Save failed, retry with F5.")
+	return true
+
 func travel_by_fire(hero: CharacterBody3D, destination: String) -> bool:
 	if not state.has_flag(current_floor, "boss_defeated") or state.checkpoint_floor != current_floor:
 		return false
@@ -497,7 +513,7 @@ func _enemy_spawns(spec: Dictionary, index: int) -> Array[Dictionary]:
 			result.append({"id": rosters[index][result.size() % rosters[index].size()], "position": cell_to_world_for_floor(cell, index) + Vector3(0, 0.05, 0), "cell": cell})
 		if result.size() == 7:
 			break
-	result.append({"id": hidden_ids[index], "position": cell_to_world_for_floor(hidden_cell, index) + Vector3(0, 0.05, 0), "cell": hidden_cell, "hidden": true, "unlock_flag": "hidden_guardian_awake"})
+	result.append({"id": hidden_ids[index], "position": cell_to_world_for_floor(hidden_cell, index) + Vector3(0, 0.05, 0), "cell": hidden_cell, "hidden": true, "keeper": index == 2, "unlock_flag": "moon_secret" if index == 2 else "hidden_guardian_awake"})
 	return result
 
 func _earth_enemy_spawns(spec: Dictionary, reserved: Dictionary, hidden_cell: Vector2i) -> Array[Dictionary]:
@@ -512,7 +528,7 @@ func _earth_enemy_spawns(spec: Dictionary, reserved: Dictionary, hidden_cell: Ve
 			push_error("Earth squad cell conflicts with authored maze features.")
 		for member in range(3):
 			result.append({"id": squads[group][member], "position": cell_to_world_for_floor(cell, 0) + lanes[member] + Vector3(0, 0.05, 0), "cell": cell, "group_id": group, "combat_level": tiers[group], "lane_offset": lanes[member]})
-	result.append({"id": "barrow_knight", "position": cell_to_world_for_floor(hidden_cell, 0) + Vector3(0, 0.05, 0), "cell": hidden_cell, "hidden": true, "unlock_flag": "hidden_guardian_awake", "combat_level": 3})
+	result.append({"id": "barrow_knight", "position": cell_to_world_for_floor(hidden_cell, 0) + Vector3(0, 0.05, 0), "cell": hidden_cell, "hidden": true, "keeper": true, "unlock_flag": "sun_secret", "combat_level": 3})
 	return result
 
 func _material(key: String, color_value: Color, texture_name: String = "") -> StandardMaterial3D:

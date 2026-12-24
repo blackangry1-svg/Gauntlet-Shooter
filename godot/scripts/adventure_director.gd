@@ -138,6 +138,9 @@ func load_floor(index: int, spec: Dictionary = {}) -> void:
 	for i in range(mini(MAX_FLOOR_POPULATION if _squads else MAX_REGULAR, spawns.size())):
 		var entry: Variant = spawns[i]
 		var data: Dictionary = entry if entry is Dictionary else {"position": entry}
+		var keeper := bool(data.get("keeper",false))
+		if keeper and state.has_flag(current_floor,"keeper_fallen"):
+			continue
 		var id: String = str(data.get("id", "barrow_knight"))
 		var actor = EnemyScript.new()
 		var profile: Dictionary = profile_for(id, current_floor)
@@ -154,6 +157,16 @@ func load_floor(index: int, spec: Dictionary = {}) -> void:
 			profile["souls"] = 75
 			profile["group_id"] = -1
 			profile["xp"] = 72
+		if keeper:
+			profile["keeper"] = true
+			profile["name"] = "Warden of the Sun" if current_floor == 0 else "Warden of the Moon"
+			profile["combat_level"] = 8
+			profile["height"] = 2.28
+			profile["portrait"] = "rune_sentinel" if current_floor == 0 else "barrow_knight"
+			profile["pattern"] = "slam" if current_floor == 0 else "charge"
+			profile["range"] = 3.15 if current_floor == 0 else 6.0
+			profile["charge_speed"] = 6.0
+			profile["duration"] = 0.52
 		actor.configure(self, profile, current_floor)
 		actor.position = data.get("position", Vector3.ZERO)
 		add_child(actor)
@@ -358,7 +371,12 @@ func _on_defeated(actor: Node) -> void:
 		if str(actor.profile.get("pattern", "")) == "ranged" and state.has_item("staff"):
 			ammo_rewards["staff"] = 1
 		if state.has_method("award_combat_reward"):
-			state.award_combat_reward(embers, xp, ammo_rewards)
+			if bool(actor.profile.get("keeper",false)) and state.current_floor == current_floor:
+				state.award_combat_reward(embers,xp,ammo_rewards,true)
+				if state.seal_road_open(current_floor):
+					message.emit("The Warden falls. The way home is open.")
+			else:
+				state.award_combat_reward(embers, xp, ammo_rewards)
 		else:
 			var save_setting: Variant = state.get("auto_save_enabled")
 			var persist: bool = bool(save_setting) if save_setting != null else true
@@ -466,7 +484,7 @@ func _update_squads() -> void:
 			actor.set_awake(false)
 			continue
 		var level: int = int(actor.profile.get("combat_level", 1))
-		actor.fleeing = rating >= level + 3
+		actor.fleeing = rating >= level + 3 and not actor.profile.get("keeper",false)
 		if actor.fleeing or level <= rating:
 			actor.pursuing = false
 		var acquired: bool = steps <= 2 or (steps <= 4 and has_cover_clear(actor.global_position, player.global_position))

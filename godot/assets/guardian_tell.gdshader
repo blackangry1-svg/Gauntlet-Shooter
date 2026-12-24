@@ -47,6 +47,10 @@ void fragment() {
 	float ink = max(wave,border);
 	vec3 gold = mix(vec3(1.0,0.71,0.18),vec3(1.0,0.96,0.64),max(wave,flash));
 	vec3 dye = pattern == 4 ? vec3(0.48,0.15,1.0) : vec3(0.93,0.105,0.048);
+	if (pattern == 5) {
+		dye = vec3(0.02,0.46,0.95);
+		gold = vec3(0.53,0.96,1.0);
+	}
 	ALBEDO = mix(dye,gold,ink);
 	ALPHA = clamp(ink+inside*(0.18+flash*0.18),0.0,0.94);
 }

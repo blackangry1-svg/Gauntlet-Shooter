@@ -390,7 +390,10 @@ func _process(delta: float) -> void:
 	notice.modulate.a = minf(1.0,notice_time*3.0)
 	damage_flash.color.a = maxf(0, damage_flash.color.a - delta * 0.9)
 	timer -= delta
-	if timer > 0 or state == null or player == null:
+	if timer > 0 or state == null or player == null or world == null:
+		return
+	# The state signal precedes the deferred scene rebuild. Never paint old tiles into a new chart.
+	if world.current_floor != state.current_floor or world.active_spec.is_empty():
 		return
 	timer = 0.1
 	health.max_value = player.max_hp
@@ -472,7 +475,7 @@ func _update_map() -> void:
 		discoveries[floor_index] = seen
 		last_cell = cell
 		last_reveal_radius = radius
-	var new_route: bool = compass.update(world,state,player,cell,chart_changed)
+	var new_route: bool = compass.update(world,state,player,cell,chart_changed,controller)
 	var offset: Vector3 = (player.global_position - world.cell_to_world(cell))/world.cell_size
 	for chart in [mini, full_map]:
 		if new_route:
@@ -505,10 +508,12 @@ func _objective() -> String:
 	if state.has_item("tower_heart"):
 		return "Dawn returns. Every refuge remains open." if state.has_flag(4, "dawn") else "Carry the Tower Heart to the northern crown of the Unwritten Labyrinth."
 	if floor == 4:
+		if world.archive != null and not world.archive.lit and not world.archive.bound and world.Archive.is_air(world.world_to_cell(player.global_position)):
+			return "Open Sight with D-pad up to reveal the bridges." if controller else "Open Sight with R to reveal the bridges."
 		if not state.has_flag(4, "key_collected"):
 			if world.archive != null and world.archive.lit:
-				return "Follow the silver path to the Witness Key. Look for a lost page to the south."
-			return "R or D-pad up  ·  Use Aether Sight at the false walls and the starry abyss."
+				return "Follow the silver path to the Witness Key." if state.has_flag(4,"lost_page") else "Follow the silver path to the Witness Key. Look for a lost page to the south."
+			return ("D-pad up" if controller else "R") + "  ·  Use Aether Sight at the false walls and the starry abyss."
 		if not state.has_flag(4, "archive_bound") and not state.has_flag(4, "gate_open"):
 			return "Bind the golden shortcut at the eastern bank with the Witness Key."
 		if not state.has_flag(4, "gate_open"):
@@ -516,15 +521,25 @@ func _objective() -> String:
 		if not state.has_flag(4, "shortcut_open"):
 			return "Pull the lever beyond the gate to open the refuge postern."
 		return "Hunt the Magister of Glass in the court of the broken throne."
-	if state.has_flag(3, "boss_defeated") and not (state.has_item("sun_seal") and state.has_item("moon_seal")):
-		return "Return to Earth with the staff for the Sun Seal, and Fire with the spear for the Moon Seal."
+	if state.has_flag(3, "boss_defeated"):
+		var seal: int = Guide.Destination.seal_floor(state, floor)
+		if seal == 4:
+			return "Both seals answer. Take the rising lifts to the Unwritten Labyrinth."
+		if floor != seal:
+			return "Return to Earth for the Sun Seal. The staff breaks the sealed roots." if seal == 0 else "Return to Fire for the Moon Seal. The spear reaches through the grate."
+		var tool := "staff" if seal == 0 else "spear"
+		if not state.can_equip(tool):
+			return Guide.Destination.training(state, tool)
+		if seal == 0:
+			return "Rest at a fire to refill the staff." if state.staff_charges == 0 else "Fire the staff at the sealed roots to uncover the Sun Seal."
+		return "Strike the sealed grate with the spear to uncover the Moon Seal."
 	if state.has_flag(floor, "boss_defeated"):
 		return "Guardian defeated. Explore sealed branches, visit the merchant, or use the lift to continue."
 	if not state.has_flag(floor, "key_collected"):
 		if floor == 3:
 			return "Find the Storm Key to unlock the Windglass chasm."
 		if floor == 2:
-			return "Find the Cinder Key. Its gate guards the south bank of the forge lake."
+			return "Find the Ember Key. Its gate guards the south bank of the forge lake."
 		if floor == 1:
 			return "Find the underground lake. Dive at the east landing and swim down to the key."
 		if not state.has_item("sword"):
@@ -732,4 +747,6 @@ func _combat_readout() -> void:
 		trim.remaining = clampf(enemy.hp/enemy.max_hp,0.0,1.0)
 	if enemy.phase == enemy.Phase.WINDUP:
 		var pattern: String = enemy._attack.get("pattern","")
-		trim.danger = {"slam":"Ground strike   •   Back away", "charge":"Charge   •   Sidestep", "dive":"Dive   •   Sidestep", "fan":"Volley   •   Watch the gaps", "ranged":"Missile   •   Take cover", "breath":"Fire breath   •   Keep moving", "blink":"Glass step   •   Dodge"}.get(pattern,"Strike   •   Guard or evade")
+		trim.danger = {"slam":"Ground strike   •   Back away", "charge":"Charge   •   Sidestep", "dive":"Dive   •   Sidestep", "fan":"Volley   •   Watch the gaps", "ranged":"Missile   •   Take cover", "breath":"Fire breath   •   Keep moving", "blink":"Glass step   •   Follow the flash"}.get(pattern,"Strike   •   Guard or evade")
+		if pattern == "blink" and enemy._attack.has("landing") and enemy.global_position.distance_squared_to(enemy._attack.landing)>1:
+			trim.danger = "Strike the blue echo on arrival" if world.archive.lit else ("D-pad up   •   Reveal the landing" if controller else "R   •   Reveal the landing")

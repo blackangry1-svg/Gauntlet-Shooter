@@ -3,6 +3,8 @@ extends AdventureEnemy
 
 var _attack_index: int = 0
 var _warning: ShaderMaterial
+var _echo: Node3D
+var _echo_ink: ShaderMaterial
 
 func _build_cue() -> void:
 	_warning = ShaderMaterial.new()
@@ -14,6 +16,76 @@ func _build_cue() -> void:
 	_cue.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_cue.hide()
 	add_child(_cue)
+	if floor_index == 4:
+		_make_echo()
+
+# A single, non-colliding image of the Magister's next step. Parenting it
+# under the cue also clears it immediately on sleep, stagger or death.
+func _make_echo() -> void:
+	_echo = Node3D.new()
+	_echo.name = "GlassEcho"
+	_cue.add_child(_echo)
+	_echo.top_level = true
+	_echo.hide()
+	var seal := MeshInstance3D.new()
+	seal.mesh = _cue.mesh
+	seal.scale = Vector3(2.26,1.0,2.26)
+	seal.position.y = 0.07
+	seal.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_echo_ink = ShaderMaterial.new()
+	_echo_ink.shader = _warning.shader
+	_echo_ink.set_shader_parameter("pattern",5)
+	_echo_ink.set_shader_parameter("reach",2.15)
+	seal.material_override = _echo_ink
+	_echo.add_child(seal)
+	if animation != null:
+		var shade := Sprite3D.new()
+		shade.texture = animation.texture
+		shade.hframes = animation.hframes
+		shade.vframes = animation.vframes
+		shade.frame = 0
+		shade.pixel_size = animation.pixel_size
+		shade.position.y = animation.position.y
+		shade.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+		shade.texture_filter = BaseMaterial3D.TEXTURE_FILTER_NEAREST
+		shade.modulate = Color(0.35,0.94,1.0,0.59)
+		shade.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		_echo.add_child(shade)
+
+func _plan_step() -> void:
+	var world: Node = director.world
+	var from: Vector2i = world.world_to_cell(global_position)
+	var court: Rect2i = world.active_spec.court
+	var hero: Vector3 = director.player.global_position
+	var best := global_position
+	var score := -INF
+	# Prefer a visible side lane. A committed step may be intercepted, never re-aimed.
+	for direction: Vector2i in [Vector2i.DOWN,Vector2i.UP,Vector2i.LEFT,Vector2i.RIGHT]:
+		var cell := from+direction
+		if not court.has_point(cell) or not world.is_walkable(cell):
+			continue
+		var point: Vector3 = world.cell_to_world(cell)
+		point.y = global_position.y
+		if not director.can_advance(global_position,point-global_position) or not director.has_cover_clear(hero,point):
+			continue
+		if point.distance_squared_to(hero) < 4.0 or not _blink_clear(point):
+			continue
+		var offset: Vector3 = (point-global_position).normalized()
+		var side := 1.0-absf(offset.dot(_aim))
+		var value := side+minf(1.0,hero.distance_to(point)/14.0)
+		if value > score:
+			score = value
+			best = point
+	_attack["landing"] = best
+	if best != global_position:
+		_echo.global_position = best
+
+func _read_step(progress: float) -> void:
+	if not _echo:
+		return
+	_echo.visible = phase == Phase.WINDUP and _attack.has("landing") and global_position.distance_squared_to(_attack.landing) > 1.0 and director.world.archive.lit
+	if _echo.visible:
+		_echo_ink.set_shader_parameter("progress",progress)
 
 func begin_attack(attack: Dictionary) -> void:
 	super.begin_attack(attack)
@@ -44,6 +116,8 @@ func begin_attack(attack: Dictionary) -> void:
 			shift = deep
 		"blink":
 			mode = 4
+			if _echo and hp < max_hp*0.5 and director.world.get("archive") != null:
+				_plan_step()
 	_warning.set_shader_parameter("pattern",mode)
 	_warning.set_shader_parameter("reach",reach)
 	_warning.set_shader_parameter("forward_shift",shift)
@@ -52,11 +126,14 @@ func begin_attack(attack: Dictionary) -> void:
 	_cue.position = _aim*shift + Vector3.UP*0.062
 	_cue.rotation.y = atan2(-_aim.x,-_aim.z)
 	_cue.scale = Vector3(wide,1.0,deep)
+	_read_step(0.0)
 
 func _physics_process(delta: float) -> void:
 	super._physics_process(delta)
 	if phase == Phase.WINDUP:
-		_warning.set_shader_parameter("progress",clampf(1.0-_timer/float(_attack.tell),0.0,1.0))
+		var progress := clampf(1.0-_timer/float(_attack.tell),0.0,1.0)
+		_warning.set_shader_parameter("progress",progress)
+		_read_step(progress)
 
 func build_visuals() -> void:
 	var color: Color = profile.get("color", Color(0.5, 0.4, 0.6))

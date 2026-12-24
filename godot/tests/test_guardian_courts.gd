@@ -106,6 +106,47 @@ func _release() -> void:
 	for action in ["adventure_heavy","adventure_heal","adventure_forward","adventure_guard","adventure_right"]:
 		Input.action_release(action)
 
+func _echo_rehearsal() -> void:
+	# This separate warning fixture is discarded before the full-health duel.
+	var boss: CharacterBody3D = director.boss
+	var origin := boss.global_position
+	director.set_physics_process(false)
+	hero.checkpoint_respawn(origin + Vector3.RIGHT*7.15)
+	_aim(origin + Vector3.UP*1.0)
+	director._build_flow(world.world_to_cell(hero.global_position))
+	boss.set_awake(true)
+	await step(3)
+	boss.hp = boss.max_hp * 0.4
+	boss._attack_index = 2
+	boss.begin_attack(boss.choose_attack())
+	var landing: Vector3 = boss._attack.get("landing",origin)
+	check(boss._attack.pattern == "blink" and landing.distance_to(origin)>6.0, "second phase glass step commits a landing")
+	check(world.is_walkable(world.world_to_cell(landing)) and not world.is_safe_refuge(landing) and director.has_cover_clear(origin,landing), "blink plan stays on open court stone")
+	var blocked: Vector3 = world.cell_to_world(Vector2i(12,10))
+	check(not boss._blink_clear(blocked),"solid pier rejects blink")
+	check(not world.archive.lit and not boss._echo.is_visible_in_tree(),"landing hidden without Sight")
+	Input.action_press("adventure_sight")
+	await step(3)
+	Input.action_release("adventure_sight")
+	check(world.archive.lit and boss._echo.is_visible_in_tree() and boss._echo.global_position == landing, "live Sight reveals the committed echo")
+	game.hud._boss_status(boss.profile.name,boss.hp,boss.max_hp)
+	game.hud._combat_readout()
+	check(game.hud.trim.danger.contains("echo"),"encounter teaches Sight")
+	for tick in range(66):
+		await physics_frame
+	check(boss.global_position.distance_to(landing)<0.2 and boss.phase == boss.Phase.RECOVERY and not boss._echo.is_visible_in_tree(),"guardian lands on echo and can be punished")
+	world.toggle_sight(hero)
+	boss._attack_index = 5
+	boss.begin_attack(boss.choose_attack())
+	var second: Vector3 = boss._attack.landing
+	await step(66)
+	check(not world.archive.lit and not boss._echo.is_visible_in_tree() and boss.global_position.distance_to(second)<0.2,"unlit combat remains viable")
+	hero.checkpoint_respawn(world.get_spawn_position())
+	director.load_floor(index,world.active_spec)
+	director.set_physics_process(true)
+	await step(8)
+	check(director.boss.hp == director.boss.max_hp and not director.boss.awake,"fresh Magister for independent fight")
+
 func _duel() -> void:
 	var boss: CharacterBody3D = director.boss
 	var origin: Vector3 = boss.global_position
@@ -201,6 +242,8 @@ func _run() -> void:
 		_lanes()
 		_prepare()
 		await step(8)
+		if index == 4:
+			await _echo_rehearsal()
 		await _duel()
 		if not state.has_flag(index,"boss_defeated"):
 			break

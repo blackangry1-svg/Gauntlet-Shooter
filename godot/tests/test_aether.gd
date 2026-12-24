@@ -248,8 +248,12 @@ func _run() -> void:
 	await _reload()
 	_check(_path(ENTRY, BOSS).size() > 0 and state.has_flag(4, "gate_open") and not state.has_flag(4,"archive_bound"), "legacy refuge route persists without inventing new progress")
 	await _press("adventure_sight")
+	var before_transition: Dictionary = state.map_seen_cells(4)
 	world.load_floor(0)
+	hero.global_position = world.cell_to_world(Vector2i(27,29)) + Vector3.UP*0.08
+	game.hud._process(0.25)
 	await _wait()
+	_check(state.map_seen_cells(4) == before_transition, "an out-of-order floor build cannot reveal the old chart")
 	_check(world.archive == null and world.get_map_data().archive.is_empty() and world.get_feature("witness_lock") == null, "floor change drops archive state")
 	print("AETHER_RESULT checks=", checks, " failures=", failures, " movement_frames=", feet, " swept_legs=", legs, " outward_m=", snappedf(outbound,0.1), " secret_m=", snappedf(detour,0.1), " return_m=", snappedf(return_m,0.1))
 	await state.finish_audio_for_exit()

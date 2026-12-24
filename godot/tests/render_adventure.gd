@@ -347,6 +347,9 @@ func _capture_archive() -> void:
 	if "--journey" in OS.get_cmdline_user_args():
 		await _capture_journey()
 		return
+	if "--echo" in OS.get_cmdline_user_args():
+		await _capture_echo()
+		return
 	if "--poses" in OS.get_cmdline_user_args():
 		await _capture_poses()
 		return
@@ -373,6 +376,38 @@ func _capture_archive() -> void:
 	await _capture("16_magister")
 	await _sample(4)
 	reports[-1]["scene"] = "magister"
+
+func _capture_echo() -> void:
+	var boss: CharacterBody3D = game.director.boss
+	var origin := boss.global_position
+	game.director.set_physics_process(false)
+	state.set_flag(4,"gate_open")
+	state.set_flag(4,"shortcut_open")
+	_aim_from(origin+Vector3(6.75,0.05,0),origin+Vector3.UP*1.25)
+	await physics_frame
+	await physics_frame
+	boss.set_awake(true)
+	boss.hp = boss.max_hp * 0.41
+	boss._attack_index = 2
+	boss.begin_attack(boss.choose_attack())
+	var landing: Vector3 = boss._attack.get("landing",origin)
+	check(landing.distance_to(origin)>6.0 and not boss._echo.is_visible_in_tree(), "hidden glass step has a clear lane")
+	_aim_at(origin.lerp(landing,0.45)+Vector3.UP*1.3)
+	game.hud._boss_status(boss.profile.name,boss.hp,boss.max_hp)
+	game.hud.notice_time = 0.0
+	game.hud.timer = 0.0
+	await create_timer(0.17).timeout
+	await _capture("17_glass")
+	game.world.toggle_sight(game.player)
+	game.hud.notice_time = 0.0
+	await physics_frame
+	await physics_frame
+	await physics_frame
+	check(boss._echo.is_visible_in_tree(),"echo visible to Sight")
+	await _capture("18_echo")
+	await create_timer(0.93).timeout
+	check(boss.global_position.distance_to(landing)<0.25,"blink lands on the visible mark")
+	await _capture("19_landing")
 
 func _capture_court(index: int) -> void:
 	var room: Rect2i = game.world.active_spec.court

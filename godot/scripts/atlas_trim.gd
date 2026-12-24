@@ -24,6 +24,7 @@ var _blade: Texture2D
 var _impact := 0.0
 var _xp_ready := false
 var _signature := ""
+var _pad := false
 
 static func book() -> SystemFont:
 	if not _book:
@@ -97,14 +98,15 @@ func sync(hud: CanvasLayer) -> void:
 	guardian = hud.boss_health.visible
 	use_prompt = not hud.prompt.text.is_empty()
 	accent = hud.world.active_spec.get("color",GOLD)
+	_pad = hud.controller
 	travel = ""
 	if hud.world.archive != null:
-		travel = "SIGHT  •  ON" if hud.world.archive.lit else "R   Aether Sight"
+		travel = "SIGHT  •  ON" if hud.world.archive.lit else ("D-pad up   Sight" if _pad else "R   Aether Sight")
 	elif player.is_diving:
 		travel = "TIDE CHARM"
 	elif player.is_riding_gust:
 		travel = "GALE MANTLE"
-	var sign_key := str([size,level,ratio,flask_count,embers,wield,ammo,travel,guardian,use_prompt,target,remaining,danger,accent])
+	var sign_key := str([size,level,ratio,_pad,flask_count,embers,wield,ammo,travel,guardian,use_prompt,target,remaining,danger,accent])
 	if sign_key != _signature:
 		_signature = sign_key
 		queue_redraw()
@@ -173,7 +175,7 @@ func _draw() -> void:
 		_script(cx-127,cy+89,danger,13,Color("ffd493"),254)
 	if not use_prompt:
 		_lozenge(cx-104,size.y-28,208,21,10,Color("0a0a13be"))
-		_script(cx-96,size.y-13,"Tab   Journal      G   Guidance",12,PARCHMENT,192)
+		_script(cx-96,size.y-13,"Back   Journal    ↓   Guidance" if _pad else "Tab   Journal      G   Guidance",12,PARCHMENT,192)
 	var center := Vector2(cx,cy)
 	_diamond(center,2.6,2.6,INK)
 	_diamond(center,1.4,1.4,PEARL)

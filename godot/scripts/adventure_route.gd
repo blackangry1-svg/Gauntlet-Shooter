@@ -2,20 +2,65 @@ extends RefCounted
 
 const Destination = preload("res:/" + "/scripts/quest_destination.gd")
 const Maze = preload("res:/" + "/scripts/adventure_maze.gd")
+const Field = preload("res:/" + "/scripts/maze_field.gd")
+const STEPS := [Vector2i.RIGHT,Vector2i.DOWN,Vector2i.LEFT,Vector2i.UP]
 var enabled := false
 var objective := ""
 var bearing := ""
 var trail: Array[Vector2i] = []
 var builds := 0
 var _last := ""
+var _field := Field.new()
+var _topology := ""
+var _distance := {}
+var _destinations: Array[Vector2i] = []
 
 func invalidate() -> void:
 	_last = ""
 	trail.clear()
 	bearing = ""
 
-func update(world: Node, state: Node, player: CharacterBody3D, here: Vector2i, changed: bool) -> bool:
-	var key := "%s/%d/%d/%s/%s" % [here,world.current_floor,world.get_navigation_revision(),player.is_diving,enabled]
+func _solve(world: Node, diving: bool, goals: Array[Vector2i]) -> void:
+	var topology := "%d/%d/%s" % [world.current_floor,world.get_navigation_revision(),diving]
+	if _topology == topology and _destinations == goals:
+		return
+	builds += 1
+	_topology = topology
+	_destinations = goals
+	# The actor field must never inherit these permissions. A locked objective
+	# may be approached, and a diver may navigate the otherwise closed basin.
+	var blocked := {}
+	for obstacle: String in world._blocked_cells():
+		var parts := obstacle.split(":")
+		blocked[Vector2i(int(parts[0]),int(parts[1]))] = true
+	if diving:
+		for cell: Vector2i in world._lake_basin_cells():
+			blocked.erase(cell)
+	for goal in goals:
+		blocked.erase(goal)
+	_field.configure(world.grid,blocked,world.grid.size())
+	_field.solve(goals,_distance)
+
+func _turns(here: Vector2i) -> void:
+	var cost := int(_distance.get(here,0))
+	if cost <= 0:
+		return
+	trail.append(here)
+	for i in range(mini(cost,4)):
+		for step: Vector2i in STEPS:
+			if _distance.get(here+step,-1) != cost-i-1:
+				continue
+			here += step
+			trail.append(here)
+			if i == 0:
+				bearing = "E" if step.x > 0 else ("W" if step.x < 0 else ("S" if step.y > 0 else "N"))
+			break
+
+func update(world: Node, state: Node, player: CharacterBody3D, here: Vector2i, changed: bool, pad := false) -> bool:
+	var pursuit := Vector2i(-1,-1)
+	if enabled and player.encounters != null and is_instance_valid(player.encounters.boss) and player.encounters.boss.awake:
+		pursuit = world.world_to_cell(player.encounters.boss.global_position)
+	var key := "%s/%d/%d/%s/%s/%s/%s/%s" % [here,world.current_floor,world.get_navigation_revision(),player.is_diving,player.is_riding_gust,enabled,pad,pursuit]
 	if key == _last and not changed:
 		return false
 	_last = key
@@ -24,50 +69,57 @@ func update(world: Node, state: Node, player: CharacterBody3D, here: Vector2i, c
 	trail.clear()
 	if not enabled or world.current_floor != state.current_floor:
 		return true
+	if player.is_riding_gust:
+		objective = "Ride the current to the blue vane"
+		return true
+	var sight := "D-pad up" if pad else "R"
 	var id := Destination.objective_id(world,state,player,here)
-	var goal: Vector2i
+	var goals: Array[Vector2i] = []
 	var spec: Dictionary = world.active_spec
 	if id == "guardian":
-		goal = Maze.point(spec.markers.boss)
+		goals.append(pursuit if pursuit.x >= 0 else Maze.point(spec.markers.boss))
 		objective = spec.boss
+	elif id == "nearest_fire":
+		for point in spec.features:
+			if point.kind == "checkpoint":
+				goals.append(point.cell)
+		var arm := "staff" if world.current_floor == 0 else ("spear" if state.has_flag(3,"boss_defeated") else "bow")
+		objective = "Rest to refill your staff" if state.can_equip(arm) else Destination.training(state,arm)
+	elif id == "ascend":
+		for lift in ["guardian_exit","lift_up"]:
+			goals.append(world.get_feature(lift).data.cell)
+		objective = "Lift to floor " + str(world.current_floor+2)
 	else:
 		var target: Node = world.get_feature(id)
 		if not is_instance_valid(target):
 			return true
-		goal = target.data.cell
+		goals.append(target.data.cell)
 		objective = str(target.data.label)
-		if id == "bridge_lever":
-			goal = Vector2i(25,21)
-			objective = "South bank  ·  aim at the brass target"
-		if id == "arcane_barrier":
-			objective = "Veiled stacks  ·  R opens Sight"
-		if id == "floor_key" and world.current_floor == 1:
-			objective = "Tide Key  ·  look down and swim"
-		if id == "witness_lock":
-			objective = "East bank  ·  anchor the bridge"
-	if player.is_riding_gust:
-		objective = "Follow the blue vanes"
+		match id:
+			"bridge_lever":
+				goals[0] = Vector2i(25,21)
+				objective = "South bank  ·  Shoot the brass ring"
+			"fletcher_cache":
+				objective = "Fit a draw aid at the arrow rack" if state.can_fit_forge_bow() else "Refill at the arrow rack"
+			"arcane_barrier", "archive_screen":
+				objective = "Veiled stacks  ·  Open Sight with " + sight
+			"floor_key":
+				if world.current_floor == 1:
+					objective = "Tide Key  ·  Look down and swim"
+			"witness_lock":
+				objective = "East bank  ·  Anchor the bridge"
+			"sun_roots":
+				objective = "Sun Seal  ·  Shoot the roots with the staff"
+			"moon_grate":
+				objective = "Moon Seal  ·  Strike the grate with the spear"
+	_solve(world,player.is_diving,goals)
+	if not _distance.has(here):
+		if world.current_floor == 4 and not world.archive.lit and not world.archive.bound:
+			objective = "Open Aether Sight with " + sight
+		elif world.current_floor == 2 and state.has_flag(2,"bridge_lowered") and not world._fire_deck_seated():
+			objective = "Wait for the iron span to settle"
+		elif world.current_floor == 3 and state.has_flag(3,"shortcut_open") and not world._wind_deck_seated():
+			objective = "Wait for the wind bridge to settle"
 		return true
-	builds += 1
-	# A locked goal may be approached, never traversed. Copy only cells relevant to the hero.
-	var blocked := {}
-	var exceptions := {Maze.cell_key(goal): true}
-	if player.is_diving:
-		for cell: Vector2i in world._lake_basin_cells():
-			exceptions[Maze.cell_key(cell)] = true
-	for obstacle in world._blocked_cells():
-		if not exceptions.has(obstacle):
-			blocked[obstacle] = true
-	var path: Array[Vector2i] = Maze.path(world.grid,here,goal,blocked)
-	if path.size() < 2:
-		if path.is_empty() and world.current_floor == 4 and not world.archive.lit:
-			objective = "Open Sight with R or D-pad up"
-		return true
-	var direction := path[1]-here
-	if direction.x:
-		bearing = "E" if direction.x > 0 else "W"
-	else:
-		bearing = "S" if direction.y > 0 else "N"
-	for i in range(mini(5,path.size())):
-		trail.append(path[i])
+	_turns(here)
 	return true

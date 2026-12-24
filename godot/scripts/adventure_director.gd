@@ -41,7 +41,8 @@ var _last_goal_position := Vector3.INF
 var _protected_point := Vector3.INF
 var _protected_value := false
 var _protected_frame := -1
-var _field_template := PackedInt32Array()
+const Field = preload("res:/" + "/scripts/maze_field.gd")
+var _ground_routes := Field.new()
 var _field_world := 0
 var _field_revision := -1
 var _flow_goal_cell: Vector2i = Vector2i(-999, -999)
@@ -255,39 +256,12 @@ func _build_flow(target: Vector2i, supplied_snapshot: Dictionary = {}) -> void:
 	_flow_build_usec = Time.get_ticks_usec() - started
 	_flow_build_max_usec = maxi(_flow_build_max_usec, _flow_build_usec)
 
-# Pad with a closed ring. A flood then needs four integer reads per cell, with no
-# scene calls, row conversions or string keys inside the queue. Doors and bridges
-# invalidate the template through the same snapshot revision as the map.
 func _flood_snapshot(goal: Vector2i) -> void:
-	var stride := _nav_size + 2
 	if _field_world != world.get_instance_id() or _field_revision != _flow_revision or _flow_revision < 0:
 		_field_world = world.get_instance_id()
 		_field_revision = _flow_revision
-		_field_template.resize(stride * stride)
-		_field_template.fill(-2)
-		for z in range(mini(_nav_size, _nav_grid.size())):
-			var row: String = _nav_grid[z]
-			var first := (z + 1) * stride + 1
-			for x in range(mini(_nav_size, row.length())):
-				if row.unicode_at(x) != 35 and not _nav_blocked.has(Vector2i(x,z)):
-					_field_template[first + x] = -1
-	var costs := _field_template.duplicate()
-	var seed := (goal.y + 1) * stride + goal.x + 1
-	var queue: Array[int] = [seed]
-	var offsets: Array[int] = [-1, 1, -stride, stride]
-	var head := 0
-	costs[seed] = 0
-	while head < queue.size():
-		var index := queue[head]
-		head += 1
-		var cost := costs[index]
-		@warning_ignore("integer_division")
-		_flow[Vector2i(index % stride - 1, index / stride - 1)] = cost
-		for shift in offsets:
-			var neighbor := index + shift
-			if costs[neighbor] == -1:
-				costs[neighbor] = cost + 1
-				queue.append(neighbor)
+		_ground_routes.configure(_nav_grid, _nav_blocked, _nav_size)
+	_ground_routes.solve([goal], _flow)
 
 func _nav_is_walkable(cell: Vector2i) -> bool:
 	if cell.x < 0 or cell.y < 0 or cell.x >= _nav_size or cell.y >= _nav_size:

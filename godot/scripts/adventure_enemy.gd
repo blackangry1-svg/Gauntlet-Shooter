@@ -415,14 +415,21 @@ func _activate_attack() -> void:
 		_bursts_left = 5
 		_burst_timer = 0.0
 	elif pattern == "blink":
-		var destination: Vector3 = director.retreat_target(global_position)
-		if director.has_cover_clear(global_position, destination) and director.can_advance(global_position,destination-global_position):
+		var destination: Vector3 = _attack.landing if _attack.has("landing") else director.retreat_target(global_position)
+		if _blink_clear(destination) and director.can_advance(global_position,destination-global_position):
 			global_position = destination
 		_timer = 0.12
 	elif pattern == "slam":
 		_try_hit_player(false)
 	elif pattern not in ["charge", "dive"]:
 		_try_hit_player(true)
+
+func _blink_clear(point: Vector3) -> bool:
+	if not director.has_cover_clear(global_position,point):
+		return false
+	var start := global_transform
+	start.origin.y += 0.035
+	return not test_move(start,point-global_position)
 
 func _process_active(delta: float) -> void:
 	var pattern: String = str(_attack.get("pattern", "melee"))

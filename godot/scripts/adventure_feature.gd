@@ -317,7 +317,15 @@ func interact(player: Node) -> void:
 			if state.can_travel_to(target):
 				world.travel_requested.emit(target)
 			else:
-				world.notify("This lift is sealed. Defeat the guardian; the final lift also needs both hidden seals.")
+				if target == 4 and state.has_flag(3,"boss_defeated"):
+					if state.has_item("moon_seal"):
+						world.notify("The final lift needs the Sun Seal. Burn the roots on Earth with the staff.")
+					elif state.has_item("sun_seal"):
+						world.notify("The final lift needs the Moon Seal. Reach through the grate on Fire with the spear.")
+					else:
+						world.notify("Find the Sun Seal on Earth and the Moon Seal on Fire. The lower lift is by the shrine.")
+				else:
+					world.notify("The guardian of this floor still holds the lift.")
 		"gust_vane":
 			if not _within_reach(player) or not player.has_method("start_gust_ride"):
 				return

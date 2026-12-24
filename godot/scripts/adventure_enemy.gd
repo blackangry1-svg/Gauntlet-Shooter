@@ -2,6 +2,8 @@ class_name AdventureEnemy
 extends CharacterBody3D
 
 signal defeated(enemy)
+const AnimatedFoe = preload("res:/" + "/scripts/animated_foe.gd")
+var animation: AnimatedFoe
 enum Phase { SLEEP, CHASE, WINDUP, ACTIVE, RECOVERY, STAGGER, DEAD }
 
 var director: Node
@@ -53,7 +55,13 @@ func _ready() -> void:
 	add_child(_shape)
 	_visual = Node3D.new()
 	add_child(_visual)
-	build_visuals()
+	animation = AnimatedFoe.new()
+	if animation.fit(self):
+		_visual.add_child(animation)
+	else:
+		animation.free()
+		animation = null
+		build_visuals()
 	_build_cue()
 	set_revealed(not bool(profile.get("hidden", false)))
 	set_awake(false)
@@ -224,6 +232,8 @@ func set_awake(value: bool) -> void:
 		phase = Phase.CHASE
 	elif not value:
 		phase = Phase.SLEEP
+		if animation != null:
+			animation.pose(0, 0.0, 0.0)
 		velocity = Vector3.ZERO
 		if _cue:
 			_cue.visible = false
@@ -303,7 +313,10 @@ func begin_attack(attack: Dictionary) -> void:
 func _physics_process(delta: float) -> void:
 	if phase == Phase.DEAD:
 		_timer -= delta
-		_visual.scale = _visual.scale.lerp(Vector3.ONE * 0.05, delta * 4.0)
+		if animation != null:
+			animation.pose(5, delta, _timer)
+		else:
+			_visual.scale = _visual.scale.lerp(Vector3.ONE * 0.05, delta * 4.0)
 		if _timer <= 0.0:
 			queue_free()
 		return
@@ -340,6 +353,14 @@ func _physics_process(delta: float) -> void:
 		if phase == Phase.ACTIVE:
 			_timer = 0.0
 	move_and_slide()
+	if animation != null:
+		var row := 0
+		match phase:
+			Phase.CHASE: row = 1 if velocity.length_squared() > 0.15 else 0
+			Phase.WINDUP: row = 2
+			Phase.ACTIVE: row = 3
+			Phase.STAGGER: row = 4
+		animation.pose(row, delta, _timer)
 
 func _move_to_waypoint() -> void:
 	if _waypoint == Vector3.ZERO:
@@ -429,6 +450,8 @@ func take_damage(amount: float, stagger: float = 0.0, source_position: Vector3 =
 		incoming.y = 0.0
 		if incoming.length() > 0.1 and incoming.normalized().dot(_aim) > 0.35:
 			actual_damage *= 0.55
+	if animation != null:
+		animation.flinch()
 	hp = maxf(0.0, hp - actual_damage)
 	_posture += actual_damage
 	if hp <= 0.0:

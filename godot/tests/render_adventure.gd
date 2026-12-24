@@ -319,6 +319,9 @@ func _capture_archive() -> void:
 	_aim_from(east + Vector3(-1.0, 0.08, -0.8), west + Vector3(0, -3, 0))
 	await physics_frame
 	await _capture("15_causeway")
+	if "--poses" in OS.get_cmdline_user_args():
+		await _capture_poses()
+		return
 	if "--views-only" in OS.get_cmdline_user_args():
 		return
 	world.toggle_sight(hero)
@@ -331,6 +334,39 @@ func _capture_archive() -> void:
 	await _capture("16_magister")
 	await _sample(4)
 	reports[-1]["scene"] = "magister"
+
+func _capture_poses() -> void:
+	var foe: CharacterBody3D = game.director.boss
+	var hero: CharacterBody3D = game.player
+	game.director.set_physics_process(false)
+	foe.set_awake(true)
+	foe.set_physics_process(false)
+	foe.visible = true
+	_aim_from(foe.global_position + Vector3(6.8,0.04,0),foe.global_position + Vector3.UP * 2.0)
+	check(state.equip_weapon("sword"),"blade equipped")
+	check(foe.animation != null and hero.hands.has_weapon and hero.hands.has_shield,"first art slice is present")
+	game.hud.notice_time = 0.0
+	await create_timer(0.36).timeout
+	await _capture("20_ready")
+	foe.begin_attack(foe.choose_attack())
+	foe.set_physics_process(true)
+	Input.action_press("adventure_guard")
+	await create_timer(0.28).timeout
+	await _capture("21_raised")
+	hero.take_damage(2.0,foe.global_position)
+	await physics_frame
+	check(hero.hands.shield.frame == 2,"block sparks")
+	await _capture("22_parry")
+	Input.action_release("adventure_guard")
+	await create_timer(0.30).timeout
+	hero.attempt_attack(true)
+	await create_timer(0.15).timeout
+	await _capture("23_windup")
+	await create_timer(0.22).timeout
+	await _capture("24_impact")
+	foe.take_damage(foe.max_hp)
+	await create_timer(0.62).timeout
+	await _capture("25_fall")
 
 func _capture_water_lake() -> void:
 	check(state.current_floor == 1 and state.has_item("tide_charm"), "Water trial reaches the lake floor with its Earth reward")

@@ -1,0 +1,474 @@
+{
+  "version": 1,
+  "base": "godot/assets",
+  "importer": "tools/codex/import_adventure_art.mjs",
+  "key_rule": "Green dominance, edge demultiplication, connected-component masks and protected seams. Driftwood has native alpha.",
+  "characters": {
+    "size": [
+      1536,
+      1536
+    ],
+    "columns": 6,
+    "rows": [
+      "idle",
+      "move",
+      "anticipate",
+      "attack",
+      "stagger",
+      "defeat"
+    ],
+    "anchor": [
+      128,
+      224
+    ]
+  },
+  "weapons": {
+    "cell_size": 256,
+    "frames": 4,
+    "shield_frames": 3,
+    "shield_version": 2
+  },
+  "assets": [
+    {
+      "asset": "magister_of_glass",
+      "source": "sprites/magister_of_glass_source_v1.png",
+      "source_size": [
+        1254,
+        1254
+      ],
+      "background": [
+        21,
+        241,
+        13
+      ],
+      "source_sha256": "a3fc40c25ac9058067f6cb573e3aee06090519e298e9fe711f2185b18490e99a",
+      "atlas": "atlas/magister_of_glass.png",
+      "atlas_sha256": "cd8b5fe4bd67c0a78f1528cf9cdfbaf9a50c5f49c9325efd9b40890adc761323",
+      "scale": 1,
+      "idle_height": 186,
+      "held_poses": {}
+    },
+    {
+      "asset": "stonehart_regent",
+      "source": "sprites/stonehart_regent_source_v1.png",
+      "source_size": [
+        1254,
+        1254
+      ],
+      "background": [
+        23,
+        242,
+        15
+      ],
+      "source_sha256": "8bfb481a0cd1225808e1f49f0a5db4528c4d49d404f2c5883a35fbdce366c203",
+      "atlas": "atlas/stonehart_regent.png",
+      "atlas_sha256": "bbd11ca94902e7af43c20f73b3a2b3fa200db842857a086beeb101e49b428669",
+      "scale": 0.90323,
+      "idle_height": 174,
+      "held_poses": {}
+    },
+    {
+      "asset": "abbess_of_the_tide",
+      "source": "sprites/abbess_of_the_tide_source_v1.png",
+      "source_size": [
+        1254,
+        1254
+      ],
+      "background": [
+        21,
+        242,
+        14
+      ],
+      "source_sha256": "0df9885b43dd1b776e58d5e4422f505f66f2857937656bf23aa89cff7b115f9f",
+      "atlas": "atlas/abbess_of_the_tide.png",
+      "atlas_sha256": "6c03cab59f3bdd04c6e165d01cb5d17046b9736b6ce7de02f34908d3ece630d6",
+      "scale": 0.93233,
+      "idle_height": 176,
+      "held_poses": {}
+    },
+    {
+      "asset": "bellows_wyrm",
+      "source": "sprites/bellows_wyrm_source_v1.png",
+      "source_size": [
+        1254,
+        1254
+      ],
+      "background": [
+        23,
+        242,
+        17
+      ],
+      "source_sha256": "f0ff68ef570435cdd869d41a2ba022394ff63bd57855874cf5508adda84edb00",
+      "atlas": "atlas/bellows_wyrm.png",
+      "atlas_sha256": "a3e8842c3d8e7bb4bbf90ad3caf1cffcad4f168b55c6da34e930285cc7b8236f",
+      "scale": 0.89209,
+      "idle_height": 157,
+      "held_poses": {
+        "19": 18,
+        "20": 18,
+        "21": 18,
+        "22": 23
+      }
+    },
+    {
+      "asset": "roc_of_the_broken_sky",
+      "source": "sprites/roc_of_the_broken_sky_source_v1.png",
+      "source_size": [
+        1254,
+        1254
+      ],
+      "background": [
+        22,
+        243,
+        24
+      ],
+      "source_sha256": "6d35642cdf1490ef580f144ac5784d32eb81969950c18373787e065abe94380c",
+      "atlas": "atlas/roc_of_the_broken_sky.png",
+      "atlas_sha256": "ebdd92f69fd3c47795ba41b598ef4eb9ef2e29f8bfa5aca4ea2699a7ef636722",
+      "scale": 1,
+      "idle_height": 184,
+      "held_poses": {}
+    },
+    {
+      "asset": "thornbound_revenant",
+      "source": "sprites/thornbound_revenant_source_v1.png",
+      "source_size": [
+        1254,
+        1254
+      ],
+      "background": [
+        17,
+        241,
+        17
+      ],
+      "source_sha256": "a50f168b0c13c8c527c14b53bcc8cf522c7b63c89025147683b45060a30578c3",
+      "atlas": "atlas/thornbound_revenant.png",
+      "atlas_sha256": "0aa3b33ee30db9916a55ef07067012e464661c0cb79638081b844b82a2d3336b",
+      "scale": 0.94656,
+      "idle_height": 186,
+      "held_poses": {}
+    },
+    {
+      "asset": "cave_spider",
+      "source": "sprites/cave_spider_source_v1.png",
+      "source_size": [
+        1254,
+        1254
+      ],
+      "background": [
+        16,
+        242,
+        16
+      ],
+      "source_sha256": "0c1cccb316389bb9d8d7112e78f17c1a1230c5a7d7f695ed518f9e76ed86ffb0",
+      "atlas": "atlas/cave_spider.png",
+      "atlas_sha256": "5e1e4342d17c9eaf27a3d323c821e11c1ad9c04a8efcfb52148679fca2fd1c88",
+      "scale": 1,
+      "idle_height": 134,
+      "held_poses": {}
+    },
+    {
+      "asset": "moss_troll",
+      "source": "sprites/moss_troll_source_v1.png",
+      "source_size": [
+        1254,
+        1254
+      ],
+      "background": [
+        20,
+        242,
+        21
+      ],
+      "source_sha256": "81ddcd5f0bcf88c57d22512f636cd1a82bb7b6afbd5c6a776911fd3e222875f3",
+      "atlas": "atlas/moss_troll.png",
+      "atlas_sha256": "dc975d3059cae109229982f5fdd112f9804fc40781f74192cb032eb2ca8331dc",
+      "scale": 1,
+      "idle_height": 188,
+      "held_poses": {}
+    },
+    {
+      "asset": "barrow_knight",
+      "source": "sprites/barrow_knight_source_v1.png",
+      "source_size": [
+        1254,
+        1254
+      ],
+      "background": [
+        21,
+        242,
+        30
+      ],
+      "source_sha256": "295acd0acb55f4e8dda2b0636ca7324e40ff0e09fb5d60a333884e1637d845ca",
+      "atlas": "atlas/barrow_knight.png",
+      "atlas_sha256": "0594490aa92caa852e4b8226e0f5bb2444aa12bb8d97e57d1839c11b5381d66d",
+      "scale": 1,
+      "idle_height": 187,
+      "held_poses": {}
+    },
+    {
+      "asset": "mire_hag",
+      "source": "sprites/mire_hag_source_v1.png",
+      "source_size": [
+        1254,
+        1254
+      ],
+      "background": [
+        22,
+        244,
+        16
+      ],
+      "source_sha256": "8302e6bf299b63128de9e672c5cc7ca883888797cf12f777bb544f9d475932f1",
+      "atlas": "atlas/mire_hag.png",
+      "atlas_sha256": "2b191c48533f0679eec64fff96ffe6fcff298e740e73c699d0df66aa78d4594b",
+      "scale": 1,
+      "idle_height": 197,
+      "held_poses": {}
+    },
+    {
+      "asset": "frost_wraith",
+      "source": "sprites/frost_wraith_source_v1.png",
+      "source_size": [
+        1254,
+        1254
+      ],
+      "background": [
+        18,
+        242,
+        12
+      ],
+      "source_sha256": "d6b0429379e7973838dada2521f3dec46fbacf2896d47705d2982ab860da68e6",
+      "atlas": "atlas/frost_wraith.png",
+      "atlas_sha256": "133e937223d9c01560bbb6b0b8d37b0fe3a352928b74a7fdc392099e6e30e58f",
+      "scale": 0.99548,
+      "idle_height": 192,
+      "held_poses": {}
+    },
+    {
+      "asset": "ember_imp",
+      "source": "sprites/ember_imp_source_v1.png",
+      "source_size": [
+        1254,
+        1254
+      ],
+      "background": [
+        18,
+        242,
+        38
+      ],
+      "source_sha256": "679626d0e1e52c886a1cffc40d851118eeddb664c014fc889028026340401abd",
+      "atlas": "atlas/ember_imp.png",
+      "atlas_sha256": "48d97457de507ab397c0bb11624b03ac589e2275ad3acab3e8478a509d2c8d09",
+      "scale": 1,
+      "idle_height": 169,
+      "held_poses": {}
+    },
+    {
+      "asset": "ash_zealot",
+      "source": "sprites/ash_zealot_source_v1.png",
+      "source_size": [
+        1254,
+        1254
+      ],
+      "background": [
+        22,
+        242,
+        13
+      ],
+      "source_sha256": "926268561ddcd96ed9250ad5d8cadf30c1703b2564299167b32932728db46872",
+      "atlas": "atlas/ash_zealot.png",
+      "atlas_sha256": "67c1eb4cef52cb6170f3e957c0c04b58caed26e41ef5ed9af2166f171324e255",
+      "scale": 1,
+      "idle_height": 184,
+      "held_poses": {}
+    },
+    {
+      "asset": "storm_gargoyle",
+      "source": "sprites/storm_gargoyle_source_v1.png",
+      "source_size": [
+        1254,
+        1254
+      ],
+      "background": [
+        21,
+        243,
+        14
+      ],
+      "source_sha256": "bdc69c948a27d670483b506c330204ce5eb3124ad86c940dc2806e60d321405b",
+      "atlas": "atlas/storm_gargoyle.png",
+      "atlas_sha256": "e3e315859ffea99f46c31cada1f9076cfccdcbe46931cdee88236dfefa4523ad",
+      "scale": 1,
+      "idle_height": 189,
+      "held_poses": {}
+    },
+    {
+      "asset": "tempest_harpy",
+      "source": "sprites/tempest_harpy_source_v1.png",
+      "source_size": [
+        1254,
+        1254
+      ],
+      "background": [
+        19,
+        242,
+        14
+      ],
+      "source_sha256": "926427e51724012d1290257113be6802f309be8aa6db17408d6ce1aad532606c",
+      "atlas": "atlas/tempest_harpy.png",
+      "atlas_sha256": "fa8d897b2285c4e1bb236c50b2315eb708c996c2bad31cc59985fc42d1906662",
+      "scale": 1,
+      "idle_height": 188,
+      "held_poses": {}
+    },
+    {
+      "asset": "rune_sentinel",
+      "source": "sprites/rune_sentinel_source_v1.png",
+      "source_size": [
+        1254,
+        1254
+      ],
+      "background": [
+        18,
+        242,
+        49
+      ],
+      "source_sha256": "934de5affc937e11cd9e7743ef09e3662b6ab2b61d072b3661c896777edf7541",
+      "atlas": "atlas/rune_sentinel.png",
+      "atlas_sha256": "8c4ab49abcf47ec77b00639d711da2dbc365e11711716d4f76790579da3c9fab",
+      "scale": 1,
+      "idle_height": 181,
+      "held_poses": {}
+    },
+    {
+      "asset": "mirror_duelist",
+      "source": "sprites/mirror_duelist_source_v1.png",
+      "source_size": [
+        1254,
+        1254
+      ],
+      "background": [
+        18,
+        240,
+        14
+      ],
+      "source_sha256": "c4ef4e5f8dc6761c6418c59155c4a157681122755d4cadaec8f74d6da16ef62a",
+      "atlas": "atlas/mirror_duelist.png",
+      "atlas_sha256": "139f6c7de0fb1a081958de75a72e1940f398a549b770e1a393d25b60b2cc6e9e",
+      "scale": 0.63265,
+      "idle_height": 117,
+      "held_poses": {
+        "13": 12,
+        "14": 15
+      }
+    },
+    {
+      "asset": "driftwood",
+      "source": "weapons/driftwood_source_v1.png",
+      "source_size": [
+        2172,
+        724
+      ],
+      "background": "native-alpha",
+      "source_sha256": "12e86cffe0b457a13213127d3b82c87247cfff5680d8ab7f2e8fdcbe1a41374d",
+      "atlas": "atlas/driftwood.png",
+      "atlas_sha256": "3aef48e5eea4c805d1ce956f6661d82e2170447b20abc51affd39d3103e61ceb",
+      "scale": 0.34979,
+      "idle_height": null,
+      "held_poses": {}
+    },
+    {
+      "asset": "broadsword",
+      "source": "weapons/broadsword_source_v1.png",
+      "source_size": [
+        1983,
+        793
+      ],
+      "background": [
+        18,
+        240,
+        16
+      ],
+      "source_sha256": "410aa1aea87b97050794cdc257fca6bdbaf59aee2cca7246c497eee451b4370c",
+      "atlas": "atlas/broadsword.png",
+      "atlas_sha256": "ddd92c5c15a079e71e1ff018f982beecc63d81279424d694f5a85ca2be953999",
+      "scale": 0.32124,
+      "idle_height": null,
+      "held_poses": {}
+    },
+    {
+      "asset": "shield",
+      "source": "weapons/shield_source_v2.png",
+      "source_size": [
+        2172,
+        724
+      ],
+      "background": [
+        20,
+        242,
+        19
+      ],
+      "source_sha256": "9640643fa50d115abf86dad3564377645238075ab5f86a0c0c41b6ed3b4811e1",
+      "atlas": "atlas/shield.png",
+      "atlas_sha256": "f00bd50bc5c5095ce6cdb984c336c2e9f0bf31e41c7cd77761aaaff013fa9e5c",
+      "scale": 0.34254,
+      "idle_height": null,
+      "held_poses": {}
+    },
+    {
+      "asset": "bow",
+      "source": "weapons/bow_source_v1.png",
+      "source_size": [
+        2172,
+        724
+      ],
+      "background": [
+        18,
+        242,
+        20
+      ],
+      "source_sha256": "99008d2ac9cb77175c4fcc279d397b2f754560099fc7ee9174170f9a651b5482",
+      "atlas": "atlas/bow.png",
+      "atlas_sha256": "38ee5c63cae19bf33a7013bc6519d7dac0d9772209d1ae3dbc768ad175b2de52",
+      "scale": 0.34637,
+      "idle_height": null,
+      "held_poses": {}
+    },
+    {
+      "asset": "staff",
+      "source": "weapons/staff_source_v1.png",
+      "source_size": [
+        2172,
+        724
+      ],
+      "background": [
+        16,
+        241,
+        14
+      ],
+      "source_sha256": "d18250a1dedebf8b371f55960d2f350a5a41c2c793a47d5d026382b39994958b",
+      "atlas": "atlas/staff.png",
+      "atlas_sha256": "64996a47cd37dec17957a58536c4485d49de056928893f161f47a85fdf08c849",
+      "scale": 0.34831,
+      "idle_height": null,
+      "held_poses": {}
+    },
+    {
+      "asset": "spear",
+      "source": "weapons/spear_source_v1.png",
+      "source_size": [
+        2048,
+        768
+      ],
+      "background": [
+        23,
+        241,
+        17
+      ],
+      "source_sha256": "3b9d8d2bf4b09426a9845751bcc2b3ddcc93563f49d09990d1959530f3f844af",
+      "atlas": "atlas/spear.png",
+      "atlas_sha256": "7451214ee8e1133b9a2cfa11d85c61caa3acb729b92c5a45b3b21db569f45a0e",
+      "scale": 0.32848,
+      "idle_height": null,
+      "held_poses": {}
+    }
+  ]
+}

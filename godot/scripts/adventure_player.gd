@@ -51,6 +51,8 @@ var _pending_attack: Dictionary = {}
 var _stats_clock: float = 0.0
 var _swim_bottom: float = -INF
 var _swim_top: float = INF
+const Hands = preload("res:/" + "/scripts/adventure_hands.gd")
+var hands: Hands
 var _weapon_pivot: Node3D
 var _shield_visual: Node3D
 var _visual_key: String = ""
@@ -87,6 +89,8 @@ func _ready() -> void:
 	camera.near = 0.06
 	camera.current = true
 	add_child(camera)
+	hands = Hands.new()
+	add_child(hands)
 	_weapon_pivot = Node3D.new()
 	_weapon_pivot.position = Vector3(0.37, -0.32, -0.68)
 	camera.add_child(_weapon_pivot)
@@ -216,7 +220,8 @@ func _physics_process(delta: float) -> void:
 	move_and_slide()
 	if _regen_delay <= 0.0 and not is_guard_broken:
 		stamina = minf(max_stamina, stamina + delta * (12.0 if is_blocking else 27.0))
-	_shield_visual.visible = state != null and state.has_item("buckler")
+	hands.tick(self, delta)
+	_shield_visual.visible = state != null and state.has_item("buckler") and not hands.has_shield
 	_shield_visual.position.y = -0.18 if is_blocking else -0.36
 	if is_attacking:
 		var progress: float = 1.0 - _attack_time / maxf(0.01, _attack_duration)
@@ -238,6 +243,7 @@ func _advance_combat(delta: float) -> void:
 	if not _pending_attack.is_empty():
 		_windup_time -= delta
 		if _windup_time <= 0.0:
+			hands.swing()
 			var attack: Dictionary = _pending_attack
 			_pending_attack = {}
 			if attack["weapon"] in ["bow", "staff"]:
@@ -376,6 +382,8 @@ func take_damage(amount: float, source_position: Vector3 = Vector3.ZERO) -> void
 		var cost: float = amount * (0.7 - 0.07 * (level - 1))
 		if stamina >= cost:
 			stamina -= cost
+			if hands != null:
+				hands.parry()
 			state.play_cue("guard")
 			received *= 1.0 - (0.65 + 0.10 * (level - 1))
 		else:
@@ -390,6 +398,8 @@ func take_damage(amount: float, source_position: Vector3 = Vector3.ZERO) -> void
 	stats_changed.emit()
 	if hp <= 0.0:
 		_dead = true
+		if hands != null:
+			hands.visible = false
 		cancel_gust_ride()
 		_pending_attack = {}
 		died.emit()
@@ -440,6 +450,7 @@ func start_gust_ride(landing: Vector3, opens_wind: bool = false) -> bool:
 	_gust_elapsed = 0.0
 	_gust_opens_wind = opens_wind
 	is_riding_gust = true
+	hands.visible = false
 	_weapon_pivot.position.y = -0.85
 	_shield_visual.position.y = -0.84
 	is_blocking = false
@@ -581,10 +592,16 @@ func _update_viewmodel() -> void:
 	if key == _visual_key:
 		return
 	_visual_key = key
+	hands.equip(weapon, shield_level > 0)
+	hands.tick(self, 0.0)
+	_weapon_pivot.visible = not hands.has_weapon
+	_shield_visual.visible = not hands.has_shield and shield_level > 0
 	for child: Node in _weapon_pivot.get_children():
 		child.queue_free()
 	for child: Node in _shield_visual.get_children():
 		child.queue_free()
+	if hands.has_weapon and (shield_level == 0 or hands.has_shield):
+		return
 	var wood: Color = Color(0.34, 0.19, 0.08)
 	var steel: Color = Color(0.65, 0.76, 0.81)
 	var shaft: CylinderMesh = CylinderMesh.new()

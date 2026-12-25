@@ -42,6 +42,12 @@ var is_guard_broken: bool = false
 var is_attacking: bool = false
 var mouse_sensitivity: float = 0.002
 var controller_sensitivity: float = 2.5
+var stick_deadzone := 0.18
+var vertical_sign := 1.0
+var steady_hands := false
+var tap_sprint := false
+var _running := false
+var _ignore_edges_through := -1
 var _dead: bool = false
 var _dodge_time: float = 0.0
 var _invulnerability_time: float = 0.0
@@ -133,6 +139,32 @@ func _setup_inputs() -> void:
 	_bind_button("adventure_previous", JOY_BUTTON_DPAD_LEFT)
 	_bind_button("adventure_next", JOY_BUTTON_DPAD_RIGHT)
 	_bind_button("adventure_sprint", JOY_BUTTON_LEFT_STICK)
+	_bind_axis("move_west", "move_east", JOY_AXIS_LEFT_X)
+	_bind_axis("move_north", "move_south", JOY_AXIS_LEFT_Y)
+	_bind_axis("look_west", "look_east", JOY_AXIS_RIGHT_X)
+	_bind_axis("look_north", "look_south", JOY_AXIS_RIGHT_Y)
+
+func _bind_axis(negative: String, positive: String, axis: JoyAxis) -> void:
+	for label: String in [negative, positive]:
+		var action := "adventure_" + label
+		if not InputMap.has_action(action):
+			InputMap.add_action(action, 0.0)
+		var event := InputEventJoypadMotion.new()
+		event.device = -1
+		event.axis = axis
+		event.axis_value = -1.0 if label == negative else 1.0
+		if not InputMap.action_has_event(action, event):
+			InputMap.action_add_event(action, event)
+
+func _left_stick() -> Vector2:
+	return Input.get_vector("adventure_move_west", "adventure_move_east", "adventure_move_north", "adventure_move_south", stick_deadzone)
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PAUSED:
+		_running = false
+	if what == NOTIFICATION_UNPAUSED:
+		# UI consumption does not clear just-pressed actions for the next physics tick.
+		_ignore_edges_through = Engine.get_physics_frames() + 1
 
 func _bind_mouse(action: String, button: MouseButton) -> void:
 	if not InputMap.has_action(action):
@@ -146,6 +178,7 @@ func _bind_button(action: String, button: JoyButton) -> void:
 	if not InputMap.has_action(action):
 		InputMap.add_action(action)
 	var event: InputEventJoypadButton = InputEventJoypadButton.new()
+	event.device = -1
 	event.button_index = button
 	if not InputMap.action_has_event(action, event):
 		InputMap.action_add_event(action, event)
@@ -155,7 +188,7 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
 		rotate_y(-event.relative.x * mouse_sensitivity)
-		camera.rotation.x = clampf(camera.rotation.x - event.relative.y * mouse_sensitivity, -1.35, 1.35)
+		camera.rotation.x = clampf(camera.rotation.x - event.relative.y * mouse_sensitivity * vertical_sign, -1.35, 1.35)
 	if event is InputEventKey and event.pressed and not event.echo and _attack_time <= 0.0 and state != null:
 		if event.physical_keycode >= KEY_1 and event.physical_keycode <= KEY_5:
 			state.equip_weapon(WEAPONS[event.physical_keycode - KEY_1])
@@ -167,42 +200,50 @@ func _physics_process(delta: float) -> void:
 		velocity = Vector3.ZERO
 		return
 	_advance_combat(delta)
-	var look: Vector2 = Vector2(Input.get_joy_axis(0, JOY_AXIS_RIGHT_X), Input.get_joy_axis(0, JOY_AXIS_RIGHT_Y))
-	if look.length() > 0.18:
-		rotate_y(-look.x * controller_sensitivity * delta)
-		camera.rotation.x = clampf(camera.rotation.x - look.y * controller_sensitivity * delta, -1.35, 1.35)
+	var accept_press := Engine.get_physics_frames() > _ignore_edges_through
+	var look := Input.get_vector("adventure_look_west", "adventure_look_east", "adventure_look_north", "adventure_look_south", stick_deadzone)
+	if not look.is_zero_approx():
+		var turn := controller_sensitivity * delta * lerpf(0.55, 1.0, look.length())
+		rotate_y(-look.x * turn)
+		camera.rotation.x = clampf(camera.rotation.x - look.y * turn * vertical_sign, -1.35, 1.35)
 	if is_riding_gust:
 		_advance_gust(delta)
 		return
 	if state != null and _attack_time <= 0.0:
-		if Input.is_action_just_pressed("adventure_previous"):
+		if accept_press and Input.is_action_just_pressed("adventure_previous"):
 			state.cycle_weapon(-1)
-		if Input.is_action_just_pressed("adventure_next"):
+		if accept_press and Input.is_action_just_pressed("adventure_next"):
 			state.cycle_weapon(1)
 	is_blocking = state != null and state.has_item("buckler") and Input.is_action_pressed("adventure_guard") and not is_attacking and not is_dodging and not is_guard_broken
 	if not is_blocking:
 		_counter_time = 0.0
-	elif Input.is_action_just_pressed("adventure_guard") and _counter_lock <= 0.0:
+	elif accept_press and Input.is_action_just_pressed("adventure_guard") and _counter_lock <= 0.0:
 		_counter_time = 0.22
 		_counter_lock = 0.65
-	if Input.is_action_just_pressed("adventure_sight"):
+	if accept_press and Input.is_action_just_pressed("adventure_sight"):
 		sight_requested.emit()
-	if Input.is_action_just_pressed("adventure_dodge"):
+	if accept_press and Input.is_action_just_pressed("adventure_dodge"):
 		attempt_dodge()
-	if Input.is_action_just_pressed("adventure_light"):
+	if accept_press and Input.is_action_just_pressed("adventure_light"):
 		attempt_attack(false)
-	elif Input.is_action_just_pressed("adventure_heavy"):
+	elif accept_press and Input.is_action_just_pressed("adventure_heavy"):
 		attempt_attack(true)
-	if Input.is_action_just_pressed("adventure_interact"):
+	if accept_press and Input.is_action_just_pressed("adventure_interact"):
 		interact()
 		if is_riding_gust:
 			return
-	if Input.is_action_just_pressed("adventure_heal"):
+	if accept_press and Input.is_action_just_pressed("adventure_heal"):
 		use_healing()
 	var movement: Vector2 = Input.get_vector("adventure_left", "adventure_right", "adventure_forward", "adventure_back")
-	var stick: Vector2 = Vector2(Input.get_joy_axis(0, JOY_AXIS_LEFT_X), Input.get_joy_axis(0, JOY_AXIS_LEFT_Y))
-	if stick.length() > 0.18:
-		movement = stick.limit_length()
+	var stick := _left_stick()
+	if not stick.is_zero_approx():
+		movement = stick
+	var sprint_held := Input.is_action_pressed("adventure_sprint")
+	if tap_sprint:
+		if accept_press and Input.is_action_just_pressed("adventure_sprint"):
+			_running = not _running
+		if is_diving or (not sprint_held and movement.length_squared() < 0.01):
+			_running = false
 	var direction: Vector3 = (transform.basis * Vector3(movement.x, 0.0, movement.y)).normalized()
 	var speed: float = 4.8
 	var in_danger: bool = encounters == null or encounters.threatened
@@ -211,7 +252,7 @@ func _physics_process(delta: float) -> void:
 	if is_diving:
 		direction = (global_basis.x * movement.x + camera.global_basis.z * movement.y).normalized()
 		speed = 2.7 + (0.35 * maxi(0, state.tool_level("tide_charm") - 1) if state != null else 0.0)
-	elif Input.is_action_pressed("adventure_sprint") and movement.length() > 0.1 and not _winded and not is_blocking and not is_attacking and not is_dodging and not is_guard_broken and (stamina > 0.0 or not in_danger):
+	elif (_running if tap_sprint else sprint_held) and movement.length() > 0.1 and not _winded and not is_blocking and not is_attacking and not is_dodging and not is_guard_broken and (stamina > 0.0 or not in_danger):
 		speed = 7.1
 		if in_danger:
 			stamina = maxf(0.0, stamina - 15.0 * delta)
@@ -230,7 +271,7 @@ func _physics_process(delta: float) -> void:
 		var swim_rise: float = direction.y * speed * movement.length()
 		velocity.y = clampf(swim_rise, (_swim_bottom - global_position.y) / delta, (_swim_top - global_position.y) / delta)
 	else:
-		_update_vertical_motion(delta, Input.is_action_just_pressed("adventure_jump"))
+		_update_vertical_motion(delta, accept_press and Input.is_action_just_pressed("adventure_jump"))
 	move_and_slide()
 	if _regen_delay <= 0.0 and not is_guard_broken:
 		stamina = minf(max_stamina, stamina + delta * (12.0 if is_blocking else 27.0))
@@ -502,8 +543,8 @@ func _advance_gust(delta: float) -> void:
 	var next := _gust_start.lerp(_gust_landing, progress)
 	next.y += 4.0 * _gust_height * progress * (1.0 - progress)
 	var steer := Input.get_axis("adventure_left", "adventure_right")
-	var stick := Input.get_joy_axis(0, JOY_AXIS_LEFT_X)
-	if absf(stick) > 0.18 and absf(stick) > absf(steer):
+	var stick := _left_stick().x
+	if absf(stick) > absf(steer):
 		steer = stick
 	_gust_trim = move_toward(_gust_trim, steer * 1.7, 4.2 * delta)
 	var envelope := sin(PI * progress)
@@ -551,6 +592,7 @@ func set_swim_limits(bottom: float, top: float) -> void:
 	_swim_top = top
 
 func cancel_combat() -> void:
+	_running = false
 	cancel_gust_ride()
 	_ground_grace = 0.0
 	_jump_buffer = 0.0

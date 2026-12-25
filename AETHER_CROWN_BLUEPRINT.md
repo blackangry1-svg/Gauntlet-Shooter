@@ -101,6 +101,14 @@ Separate the cost of making a snapshot, validating a write and rotating the file
 
 Keep milestones synchronous, the on-disk format unchanged and a valid backup until a verified replacement is ready. Refuse malformed state, partial reads, later schemas or I/O failures. Exercise new directories, a long stale temporary file, invalid live data, a blocked temporary path, a future primary and a bad primary with a good backup. Compare latency at both locations, run the full checks and retry on copies of existing profiles. Record startup and first-use pauses honestly.
 
+### Precision on the span
+
+The old movement code scales velocity by stick magnitude, but discards everything below 18% and immediately applies at least 18% outside that radius. Looking and gust steering also poll device zero. Across a narrow walk that creates a sudden step. Use device-independent action bindings and remap each stick continuously from its radial dead zone. Make the first few degrees of stick aim gentle. Keep full walking, swimming, gust, camera and sprint speeds at the old defaults. Preserve existing keyboard, combat and dodge timing. Confirm with input events, including a controller number above zero.
+
+Pause should let a player tune mouse speed, stick speed, stick drift, vertical look, field of view, weapon sway and whether to hold or tap sprint. A tap lasts for the current run and ends on stopping or pausing. Retain the default hold behavior. Keep attacking, guard movement and critical combat cues intact with sway off. Expose reset and back both on keyboard and pad. Keep a dedicated, bounded preference file beside the profiles, with a safe fallback and no changes to a campaign or trial save. The quality chosen by the launcher still wins.
+
+Check menu fit and navigation, changed and default values, corrupt and future settings, reversible aiming, the first increment outside the dead zone, full-stick motion, drifts, release, slow walking, gust trim, and buttons used to close a menu. Check for unintended attacks, interactions and dodges on resume. Verify the baseline journey and all presets again. Keep hardware feel separate from injected-event tests.
+
 ## Delivery
 
 Every campaign and trial launcher must import on a cold checkout. Route the separate Earth trial through the shared preparation step while keeping its historical filename. Export one ZIP of the tracked release, verify its contents against the commit and boot an extracted copy. During launcher checks redirect all saves and logs into a new ignored folder. Recheck existing profile and backup hashes at completion. Keep the branch based on the Wind release and the previous work reviewable.

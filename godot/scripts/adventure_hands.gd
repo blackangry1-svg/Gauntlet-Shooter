@@ -68,6 +68,9 @@ func tick(hero: CharacterBody3D, delta: float) -> void:
 	var h := minf(size.y, size.x * 0.72)
 	var bob := (sin(_phase*2.0) * _moving * 0.009 + sin(_phase)*0.003) * h
 	var sway := h * cos(_phase) * 0.011 * _moving
+	if hero.steady_hands:
+		bob = 0.0
+		sway = 0.0
 	var down := 0.02 + _drop + (0.11 if hero.is_dodging else 0.0) + (0.14 if hero.is_diving else 0.0)
 	if has_weapon:
 		var ready: bool = not hero._pending_attack.is_empty()

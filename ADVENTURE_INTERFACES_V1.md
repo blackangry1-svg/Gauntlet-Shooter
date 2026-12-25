@@ -13,7 +13,7 @@ The canonical project is [godot/project.godot](godot/project.godot). The origina
 
 The live save contract is schema 2. `save_game`, `load_game`, `export_snapshot` and `restore_snapshot` validate the campaign, owned gear, XP, level, attributes, attunement, flags and map rows. `save_path` selects the primary file. `--adventure-save=<absolute path>` under `.codex-local` is the test interface. The elemental trial argument additionally requires the matching trial filename or it will select its normal player profile. Use [the isolated runner](tools/codex/measure_adventure.py) for tests.
 
-The writer reads back the temporary file before rotating a valid backup. Future schemas and unreadable primaries have dedicated recovery behavior. Access errors make the session read-only. `rest_at_refuge` updates supplies and checkpoint together. Claim one-time chests with `claim_treasure`. `award_combat_reward` records currency, XP and drops together, including optional Keeper victory. Each boss grants its listed gear and flag once via `defeat_boss`.
+The writer flushes the temporary file, checks its length and rereads the bytes on the same handle. It requires an exact match and a valid envelope before closing and rotating the previous primary. Future schemas and unreadable primaries have dedicated recovery behavior. Access errors make the session read-only. `rest_at_refuge` updates supplies and checkpoint together. Claim one-time chests with `claim_treasure`. `award_combat_reward` records currency, XP and drops together, including optional Keeper victory. Each boss grants its listed gear and flag once via `defeat_boss`.
 
 | Floor | Reward IDs | Persistent mechanics in addition to the standard gate, lever and guardian |
 |---|---|---|
@@ -30,6 +30,10 @@ The shared flags are `key_collected`, `gate_open`, `shortcut_open`, `boss_defeat
 [AdventurePlayer](godot/scripts/adventure_player.gd) is a CharacterBody3D with health, stamina, flasks, camera, weapons and status signals. Collision bit values are 1 for solid terrain, 2 for actors, 4 for the hero and 8 for features. Closed gates block movement and targeting. The camera interaction ray invokes `interact(player)`. Attacks check line of sight before `hit_weapon(weapon_id)` or `take_damage(amount, stagger, source_position)`. The player exposes `get_interaction_prompt`, `heal_to_full`, `checkpoint_respawn`, `died`, `stats_changed` and `message`.
 
 `can_equip`, `equip_weapon`, `cycle_weapon`, `consume_ammo`, `add_ammo`, `tool_level` and `upgrade_tool` govern the arsenal. Weapon IDs are `driftwood`, `sword`, `bow`, `staff` and `spear`. The separate `buckler` grants frontal guard and one returned bolt on a well-timed raise. The 0.22 s window costs ten stamina on success and has a 0.65 s rearm interval. Reuse the swept bolt at double damage. It cannot trigger a weapon puzzle. `weapon_at_tier` powers the forge preview using the same attributes as damage resolution.
+
+[Camera options](godot/scripts/camera_options.gd) uses a separate `tower_controls_v1.json` file beside the active save. All settings use bounded choices. Loading defaults creates no file. Returning from the settings panel writes only changed controls. An unsupported, unreadable or concurrently changed file stays in place. InputMap binds all gamepad IDs and applies a radial dead zone before scaling stick movement. The player ignores fresh button edges on the first physics tick after resuming to prevent accidental dodge, use or attack. Sprint defaults to hold. On the tap setting, stopping or pausing clears the run.
+
+Feature refresh is synchronous for changed floor flags or seal roads. A direct `refresh_features()` also updates transient state, including subsequent Sight changes. A stat or equipment notification by itself skips that work.
 
 ## Geometry and navigation
 

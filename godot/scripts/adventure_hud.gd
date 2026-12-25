@@ -4,6 +4,7 @@ const Trim = preload("res:/" + "/scripts/atlas_trim.gd")
 const Guide = preload("res:/" + "/scripts/adventure_route.gd")
 const Hearth = preload("res:/" + "/scripts/refuge_book.gd")
 var hearth := Hearth.new()
+var options := preload("res:/" + "/scripts/camera_options.gd").new()
 var backdrop: ColorRect
 var portrait: TextureRect
 var seal: TextureRect
@@ -68,6 +69,7 @@ func configure(s: Node, w: Node, p: Node, d: Node) -> void:
 	world = w
 	player = p
 	director = d
+	options.configure(self)
 	state.progression_changed.connect(_mark_landmarks_dirty)
 	state.ammunition_changed.connect(compass.invalidate)
 	world.ending_requested.connect(show_end)
@@ -167,7 +169,7 @@ func _ready() -> void:
 	inventory.add_theme_font_size_override("font_size", 16)
 	inventory_scroll.add_child(inventory)
 	journal.visible = false
-	menu = _panel(Vector2(-204,-214), Vector2(408,428))
+	menu = _panel(Vector2(-228,-239), Vector2(456,478))
 	var column := VBoxContainer.new()
 	menu.add_child(column)
 	column.add_theme_constant_override("separation", 5)
@@ -180,9 +182,13 @@ func _ready() -> void:
 	column.add_child(heading)
 	_button(column, "Continue exploring", _toggle_pause)
 	_button(column, "Save journey", _save_journey)
+	options.launcher = _button(column, "Camera & controls", options.open.bind(self))
 	quality_button = _button(column, "Quality: balanced (75%, 60 FPS)", _cycle_quality)
 	_button(column, "Show performance (F9)", func(): show_fps = not show_fps)
 	_button(column, "Save and quit", _save_and_quit)
+	for entry in column.get_children():
+		if entry is Button:
+			entry.custom_minimum_size.y = 36.0
 	var hint := Label.new()
 	controls_hint = hint
 	hint.add_theme_font_size_override("font_size",14)
@@ -192,6 +198,7 @@ func _ready() -> void:
 	column.add_child(hint)
 	save_status = Label.new()
 	save_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	save_status.add_theme_font_size_override("font_size",14)
 	column.add_child(save_status)
 	menu.visible = false
 	shop = _panel(Vector2(-384, -231), Vector2(768, 462))
@@ -311,7 +318,18 @@ func _input(event: InputEvent) -> void:
 	elif event is InputEventJoypadButton and event.pressed:
 		button = event.button_index
 		controller = true
+	elif event is InputEventJoypadMotion and absf(event.axis_value) > 0.36:
+		controller = true
+		return
+	# Showing the Windows pointer can generate motion without the player moving it.
+	elif controller and event is InputEventMouseButton and event.pressed:
+		controller = false
+		return
 	else:
+		return
+	if options.shown():
+		if options.handle(self,key,button):
+			get_viewport().set_input_as_handled()
 		return
 	if end_screen.visible:
 		if key == KEY_ESCAPE or button in [JOY_BUTTON_B, JOY_BUTTON_START]:

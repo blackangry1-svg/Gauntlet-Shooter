@@ -42,6 +42,8 @@ Keep Sight on. Just east of the key, take the southern fork. Turn east at its en
 
 The Magister of Glass commits to the glowing lanes. Step into a gap as a volley forms. When the Magister starts vanishing, switch on Sight to see an echo at the next landing. The echo tells you where to aim. Hit the Magister when he arrives.
 
+![The Magister marks the lanes of a coming volley](docs/gallery/magister.png)
+
 Carry the Tower Heart to the northern crown. You can stay in the tower or return to Saltwatch with your equipment.
 
 </details>
@@ -83,10 +85,20 @@ A useful order for your first four levels is Strength, Dexterity, Focus, then St
 
 </details>
 
+## A steadier hand
+
+Pause with **Esc** or **Start**, then choose **Camera & controls**. Select a row with the up and down arrows or D-pad. Left and right adjust the value. You can also click either arrow or cycle forward with Enter or A. Go back with Esc or B to save the change. **Restore defaults** returns to the original setup.
+
+![Camera settings with reduced stick speed, a wider view and tap-to-sprint](docs/gallery/controls.png)
+
+* For a narrow path, nudge the left stick forward and use a light touch on the right stick to line up the next landing. If your view turns by itself, raise **Stick dead zone**.
+* For the longer walks, set **Sprint** to **Tap**. While moving, press Shift or click the left stick. Stop moving, tap again or pause to return to a walk. Combat still costs stamina.
+* For a steadier view, turn **Weapon sway** off. You can still see your attacks and shield movement. The original field of view is 80 degrees. Vertical look affects both mouse and controller.
+
 ## Performance and saves
 
 **F9** shows recent frame time, active enemies and projectiles. Use Pause to switch between Low Power, Balanced and Native. The first two target 45 and 60 FPS. Native keeps a 60 FPS limit at full resolution. The [technical handoff](CODEX_HANDOFF.md) records the measurements and their limits.
 
-The game stores profiles in `%APPDATA%\Godot\app_userdata\Gauntlet Souls-FPS`. Your regular books use `adventure_v1.json`, `adventure_v1_book2.json` and `adventure_v1_book3.json`. Each has its own backup when available. A damaged or newer save can cause a recovery notice. Keep those files. If a save fails, keep the session open, restore access and retry with **F5**. Leaving with **Save and quit** records progress. Your last rested fire determines where you return on that floor.
+The game stores profiles in `%APPDATA%\Godot\app_userdata\Gauntlet Souls-FPS`. Camera and control settings use a separate `tower_controls_v1.json` file shared by all books and floor trials. Your regular books use `adventure_v1.json`, `adventure_v1_book2.json` and `adventure_v1_book3.json`. Each has its own backup when available. A damaged or newer save can cause a recovery notice. Keep those files. If a save fails, keep the session open, restore access and retry with **F5**. Leaving with **Save and quit** records progress. Your last rested fire determines where you return on that floor.
 
 [Full controls and launch options](README.md)

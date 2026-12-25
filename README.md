@@ -6,7 +6,7 @@ You wash up at Saltwatch with a length of driftwood. Five labyrinths rise above 
 
 ## Play on Windows
 
-Extract the whole source package before running a launcher. The native game uses **Godot 4.7.2**. The first launch imports the artwork. If the engine is elsewhere, set `GODOT_BIN` to its executable or import [godot/project.godot](godot/project.godot) in the editor. The root browser game and the original four-class notes in the Godot directory are historical.
+Extract the whole source package before running a launcher. The native game uses **Godot 4.7.2**. The first launch imports the artwork. Keep the preparation window open while Godot works. This can take a few minutes on a busy laptop. If the engine is elsewhere, set `GODOT_BIN` to its executable or import [godot/project.godot](godot/project.godot) in the editor. The root browser game and the original four-class notes in the Godot directory are historical.
 
 | Start here | What opens |
 |---|---|
@@ -33,6 +33,8 @@ Walk along the beach, turn inland, and look for the knight’s chest. Aim at an 
 | Journal, scroll | Tab, PgUp and PgDn | Back, LB and RB |
 | Pause, choose, back | Esc, Enter, Esc | Start, A, B |
 | Save, frame times | F5, F9 | Pause menu |
+
+Open **Pause → Camera & controls** for mouse and stick speeds, a stick dead zone, inverted look, field of view, weapon sway and tap-to-sprint. Press left or right on a setting, or click an arrow. Back saves the changes for all books and trials. You can restore the original controls at any time.
 
 ## Project
 

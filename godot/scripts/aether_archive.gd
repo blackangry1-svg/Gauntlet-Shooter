@@ -108,6 +108,12 @@ func build(world: Node) -> void:
 	# One uninterrupted collider. The gold facing sits just above the silver inlay.
 	var center: Vector3 = world.cell_to_world(Vector2i(20, BRIDGE_Y))
 	_slab(_permanent, broad, center + Vector3.UP * 0.04, 81.0, 8.96)
+	# These small inlays teach the pattern on solid ground and warm the same material.
+	var sills: Array[Transform3D] = []
+	for door: Vector2i in DOORS:
+		var centerline: Vector3 = world.cell_to_world(door) + Vector3.UP * 0.004
+		sills.append(Transform3D(Basis.from_scale(Vector3(4.52, 0.02, 2.26)), centerline))
+	Gallery.road(islands, sills, false)
 	Gallery.road(_revealed, narrow, false)
 	Gallery.road(_permanent, broad, true)
 	_signal = Gallery.build(world, stone)
@@ -151,8 +157,10 @@ func toggle(world: Node, player: Node) -> void:
 		return
 	lit = not lit
 	if lit and not world.state.has_flag(4, "arcane_open"):
+		# The first use refreshes the floor synchronously through progression_changed.
 		world.state.set_flag(4, "arcane_open")
-	world.refresh_features()
+	else:
+		world.refresh_features()
 	world.chart_changed.emit()
 	world.notify("Aether Sight  ·  Follow the silver script." if lit else "Sight rests. The hidden paths fade.")
 

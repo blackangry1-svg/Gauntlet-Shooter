@@ -52,15 +52,17 @@ var _stats: Dictionary = {}
 var _blocked_cache: Dictionary = {}
 var _navigation_blocked: Dictionary = {}
 var _navigation_revision: int = 0
+var _feature_flags: Dictionary = {}
+var _seal_road := false
 
 func configure(adventure_state: Node) -> void:
 	state = adventure_state
 	_ensure_specs()
-	if state != null:
-		if not state.progression_changed.is_connected(refresh_features):
-			state.progression_changed.connect(refresh_features)
-		if not state.inventory_changed.is_connected(refresh_features):
-			state.inventory_changed.connect(refresh_features)
+	if state != null and not state.progression_changed.is_connected(_progress_changed):
+		state.progression_changed.connect(_progress_changed)
+
+func _progress_changed() -> void:
+	refresh_features(false)
 
 func _ensure_specs() -> void:
 	if not floor_specs.is_empty():
@@ -382,7 +384,15 @@ func toggle_sight(player: Node) -> void:
 	elif state != null and state.has_item("aether_sight"):
 		notify("Sight marks the ancient wards in your journal. Its paths lie on the fifth floor.")
 
-func refresh_features() -> void:
+func refresh_features(force := true) -> void:
+	# A weapon change or XP reward does not move gates. A chest can signal once per item.
+	if state != null and state.has_method("floor_flags"):
+		var flags: Dictionary = state.floor_flags(current_floor)
+		var road: bool = state.seal_road_open(current_floor)
+		if not force and flags == _feature_flags and road == _seal_road:
+			return
+		_feature_flags = flags
+		_seal_road = road
 	if archive != null:
 		archive.refresh(self)
 	_rebuild_navigation_cache()

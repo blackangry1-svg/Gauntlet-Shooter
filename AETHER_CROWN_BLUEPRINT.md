@@ -88,3 +88,13 @@ In addition to the repeatable stress corners, time normal-speed travel from a fr
 ### First-use stalls
 
 The normal-speed beach playback exposed the same long frame at the first refuge in two runs. Balanced peaked at 93.909 ms. Low Power peaked at 93.270 ms. That is when the 1024 by 1536 hearth painting was loaded for the first time. Prepare the frequent menu textures and small first-person sheets as part of initial play setup, outside active input. Avoid keeping panoramas and unused creature atlases from other floors. Retest both presets on the same route. Report the worst frame alongside the median and 95th percentile. Keep full-resolution artwork intact.
+
+### Entering the archive
+
+Two isolated runs attributed the first visible pause to several costs. The first message took 47–50 ms to draw and the first silver deck took 23–29 ms, measured separately. The first change to the saved state also wrote a checkpoint. Teach the bridge motif with a small inlay on solid ground at each false bookshelf, rendered by one batch with no collisions. Introduce the missing memory in a brief arrival message. Protect recovery messages and old saves. Keep the actual paths invisible and impassable until Sight, and save the first use immediately.
+
+A chest currently emits several notifications for one action. React to changes in the local floor flags and the state of the seal road once per actual change. Preserve forced refresh for a new floor, direct scene rebuilds, and transient Sight changes. Verify with a counter on chest interactions, unrelated rewards and gates, then repeat the crossing, a full campaign and both frame profiles. Keep track of individual pauses in addition to typical frame times.
+
+## Delivery
+
+Every campaign and trial launcher must import on a cold checkout. Route the separate Earth trial through the shared preparation step while keeping its historical filename. Export one ZIP of the tracked release, verify its contents against the commit and boot an extracted copy. During launcher checks redirect all saves and logs into a new ignored folder. Recheck existing profile and backup hashes at completion. Keep the branch based on the Wind release and the previous work reviewable.

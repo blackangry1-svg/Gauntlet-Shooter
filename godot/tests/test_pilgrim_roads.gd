@@ -15,6 +15,11 @@ var fires := 0
 var patrols := 0
 var suite_path: String
 
+class RefreshProbe extends Node:
+	var refreshes := 0
+	func refresh() -> void:
+		refreshes += 1
+
 class Counted extends StateScript:
 	var writes := 0
 	func _ready() -> void:
@@ -74,6 +79,23 @@ func _storage() -> void:
 	check(counted.writes == 1 and reader.load_game() and reader.has_item("sword") and reader.has_item("buckler") and reader.has_flag(0,"hidden_guardian_awake") and reader.experience == 16 and reader.souls == 20, "one validated save includes all rewards")
 	counted.free()
 	reader.free()
+
+func _feature_updates() -> void:
+	var probe := RefreshProbe.new()
+	world.features["refresh_counter"] = probe
+	var chest: Node = world.get_feature("weapon_chest")
+	chest.interact(hero)
+	check(probe.refreshes == 1 and not chest.visual.visible and state.has_item("buckler"), "one feature update covers both chest items")
+	state.award_combat_reward(3, 12)
+	state.set_flag(1,"hearth_1_1")
+	check(probe.refreshes == 1, "XP and a flag on a different floor leave this floor alone")
+	state.set_flag(0,"bellcourt_open")
+	state.set_flag(0,"bellcourt_open")
+	check(probe.refreshes == 2 and world.get_feature("bellcourt_postern").collision_layer == 0, "local gate opens immediately and only once")
+	world.refresh_features()
+	check(probe.refreshes == 3, "a direct rebuild bypasses the cache")
+	world.features.erase("refresh_counter")
+	probe.free()
 
 func _late_hero() -> void:
 	state.auto_save_enabled = false
@@ -267,6 +289,7 @@ func _run() -> void:
 	await step()
 	_freeze()
 	await _input_path()
+	_feature_updates()
 	_late_hero()
 	await step()
 	state.new_game()

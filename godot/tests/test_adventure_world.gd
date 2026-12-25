@@ -33,6 +33,8 @@ class MockState extends Node:
 			flags[str(floor_index)] = {}
 		flags[str(floor_index)][id] = value
 		progression_changed.emit()
+	func seal_road_open(index: int) -> bool:
+		return has_flag(index,"boss_defeated") and has_flag(index,"keeper_fallen") and has_item("sun_seal" if index == 0 else "moon_seal")
 	func can_travel_to(_floor: int) -> bool:
 		return true
 	func set_checkpoint(floor_index: int, cell: Vector2i) -> void:
@@ -163,6 +165,11 @@ func _run() -> void:
 	world.get_feature("sun_roots").hit_weapon("staff")
 	expect(state.has_item("sun_seal") and state.has_flag(0, "sun_secret"), "staff grants persistent Sun Seal")
 	expect(state.has_flag(0, "hidden_guardian_awake"), "staff secret wakes hidden guardian")
+	var roots: Node = world.get_feature("sun_roots")
+	expect(not roots.visual.visible and roots.collision_layer == 0, "the broken ward stays empty while its keeper lives")
+	state.set_flag(0, "boss_defeated")
+	state.set_flag(0, "keeper_fallen")
+	expect(roots.visual.visible and roots.collision_layer == 8 and roots.label.visible, "the Sun arch replaces the broken ward when earned")
 	world.load_floor(1)
 	await process_frame
 	var station: Node3D = world.get_feature("dive_station")

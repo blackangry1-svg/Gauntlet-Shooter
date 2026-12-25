@@ -35,6 +35,7 @@ var delivered: Array[float] = []
 var clock := 0
 var worst := 0.0
 var refuge_max := 0.0
+var onset_max := 0.0
 var worst_cell := Vector2i.ZERO
 var worst_leg := ""
 
@@ -43,6 +44,8 @@ func _frame() -> void:
 	if clock != 0:
 		var ms := float(now-clock)*0.001
 		delivered.append(ms)
+		if steps < 120:
+			onset_max = maxf(onset_max,ms)
 		if measured == "opening" and steps >= 1800 and steps < 2100:
 			refuge_max = maxf(refuge_max,ms)
 		if ms > worst:
@@ -59,7 +62,7 @@ func _report() -> bool:
 		return false
 	var ok: bool = state.has_flag(4,"archive_bound") if measured == "hall" else (state.hero_level > 1 and state.has_item("sword"))
 	print("PLAY_SAMPLE ",JSON.stringify({"area":measured,"cap":Engine.max_fps,"scale":root.scaling_3d_scale,"window":str(root.size),"frames":n,
-		"median":delivered[int(n*0.5)],"p95":delivered[int(n*0.95)],"p99":delivered[int(n*0.99)],"worst":worst,"first_refuge_30_35s_max":refuge_max,"near":str(worst_cell),"goal":worst_leg,
+		"median":delivered[int(n*0.5)],"p95":delivered[int(n*0.95)],"p99":delivered[int(n*0.99)],"worst":worst,"first_2s_max":onset_max,"first_refuge_30_35s_max":refuge_max,"near":str(worst_cell),"goal":worst_leg,
 		"over_33ms":delivered.filter(func(t:float): return t>33.34).size(),"ready":ok,"stalled":why}))
 	return ok and why.is_empty() and deaths == 0
 
@@ -289,6 +292,9 @@ func _run() -> void:
 	if not measured.is_empty():
 		game.hud.compass.enabled = true
 		process_frame.connect(_frame)
+		# Start the clock before the first input, even on a slow startup.
+		await process_frame
+		await physics_frame
 	var old_hp: float = hero.hp
 	var old_flasks: int = hero.flasks
 	for i in 300000:

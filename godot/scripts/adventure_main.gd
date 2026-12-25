@@ -204,6 +204,8 @@ func _on_floor_built(index: int) -> void:
 	hud.notice_time = 0.0
 	hud.timer = 0.0
 	hud.refresh_floor()
+	if index == 4 and not state.has_flag(4,"arcane_open") and not state.has_flag(4,"gate_open"):
+		hud.show_message("The Archivist hid a memory at the end of a silver path.")
 	if index == 0 and not state.has_item("sword"):
 		hud.show_message("Left stick to move    •    RB to strike    •    A to search" if not Input.get_connected_joypads().is_empty() else "WASD move    •    Left click strike    •    E search")
 

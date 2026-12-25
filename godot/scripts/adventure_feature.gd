@@ -446,7 +446,6 @@ func interact(player: Node) -> void:
 				world.notify("Tool improved." if upgraded else "More Embers are needed, or this tool is fully improved.")
 		"secret_staff", "secret_spear":
 			world.notify(prompt())
-	world.refresh_features()
 
 func _release_seal(state: Node, item: String) -> void:
 	if state.has_method("claim_treasure"):
@@ -472,4 +471,3 @@ func hit_weapon(weapon_id: String) -> void:
 	elif kind == "secret_spear" and weapon_id == "spear" and state.has_item("spear") and state.has_item("aether_sight") and not _done():
 		_release_seal(state, "moon_seal")
 		world.notify("Moon Seal recovered.")
-	world.refresh_features()

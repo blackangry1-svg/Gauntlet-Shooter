@@ -1,67 +1,49 @@
-# Gauntlet: Elemental Tower
+# Gauntlet · Elemental Tower
 
-The active native game is **godot/project.godot**, maintained by Codex in this checkout.
-The adventure keeps the first-person perspective and replaces the active four-class game with one stranded hero.
-The original browser game, native scripts, source artwork and sibling projects remain preserved.
+You wash up at Saltwatch with a length of driftwood. Five labyrinths rise above the sea. The last contains a sky, a missing page, and a road that exists only while you can see it.
 
-## Play
+![Looking across the Hall of Witnesses with Aether Sight](docs/gallery/hall.png)
 
-Double-click **PlayAdventure.cmd**, or import godot/project.godot in Godot 4.7.2.
-PlayAdventure.ps1 -Editor opens the editor; GODOT_BIN can specify another installation.
-The earlier launch_godot launchers also open the current native project.
+## Play on Windows
 
-## The campaign
+Extract the whole source package before running a launcher. The native game uses **Godot 4.7.2**. The first launch imports the artwork. If the engine is elsewhere, set `GODOT_BIN` to its executable or import [godot/project.godot](godot/project.godot) in the editor. The root browser game and the original four-class notes in the Godot directory are historical.
 
-Every floor uses its supplied31-by-31 labyrinth, with actual walls, local keys, locked corridors,
-return levers, persistent shortcuts, supply secrets, a captive smith and a distinct guardian.
+| Start here | What opens |
+|---|---|
+| [PlayAdventureLowPower.cmd](PlayAdventureLowPower.cmd) | The campaign at 60% 3D resolution with a 45 FPS limit |
+| [PlayAdventure.cmd](PlayAdventure.cmd) | The campaign at 75% with a 60 FPS limit |
+| [PlayAetherLowPower.cmd](PlayAetherLowPower.cmd) | A separate, equipped journey outside the Hall of Witnesses |
+| [PlayAether.cmd](PlayAether.cmd) | The same Aether trial on Balanced |
 
-| Floor | Traversal | Guardian reward |
+Choose **Book I** to continue the original adventure. An empty book starts at the beach. Books II and III are independent. Floor trials use their own files and continue where you left off. The [player guide](AETHER_PLAYTEST.md) includes every trial, item requirements, optional routes and hints under spoiler tabs.
+
+## First steps
+
+Walk along the beach, turn inland, and look for the knight’s chest. Aim at an object to see what you can do with it. Raise Strength at a fire to use the sword. Open **Fireside tales** for a lead, or press **G** to put the next few turns of your main quest on the map. Resting saves your checkpoint, heals you and replenishes supplies.
+
+| Action | Keyboard and mouse | Controller |
 |---|---|---|
-| Earth: Rootbound Crown | Shore driftwood, sword/buckler chest, key gate | Bow and Tide Charm |
-| Water: Drowned Bellways | Tide Charm descent to a submerged key and return bubbles | Staff and Ember Sigil |
-| Fire: Ember Oathforge | Local key, elevated bow chain-ring lever, physical lava bridge | Valkyrie spear and Gale Mantle |
-| Air: Windglass Warrens | Storm barrier opened with Gale Mantle | Aether Sight |
-| Aether: Unwritten Labyrinth | Two earlier-floor seals, local key and true passage | Tower Heart |
+| Move and look | WASD and mouse | Left and right sticks |
+| Sprint, jump, dodge | Shift, C or J, Space | L3, R3, B |
+| Light and heavy strikes | Left and right mouse | RB and Y |
+| Guard or return a bolt | Hold Q or tap at impact | Hold LB or tap at impact |
+| Use, heal | E, F | A, X |
+| Equip or cycle | 1–5 or brackets | D-pad left and right |
+| Aether Sight, guidance | R, G | D-pad up and down |
+| Journal, scroll | Tab, PgUp and PgDn | Back, LB and RB |
+| Pause, choose, back | Esc, Enter, Esc | Start, A, B |
+| Save, frame times | F5, F9 | Pause menu |
 
-After Air, revisit Earth with the staff for the Sun Seal and Fire with the spear for the Moon Seal.
-Aether Sight reveals these wards. Both seals are required before the fifth floor opens.
-Earned equipment and opened passages survive death, floor changes and save reload.
+## Project
 
-Arrows and staff charges are finite. Rest at a shrine to heal and recover a small owned-weapon supply.
-The rescued smith offers independent weapon, shield and utility upgrades with Embers.
-Large guardians have distinct attacks, readable windups, recovery windows, cover checks and stronger second phases.
+[Current handoff](CODEX_HANDOFF.md) · [Unwritten Crown blueprint](AETHER_CROWN_BLUEPRINT.md) · [Runtime interfaces](ADVENTURE_INTERFACES_V1.md) · [Project state](PROJECT_STATE.json)
 
-## Controls
+The native entry scene is [adventure.tscn](godot/scenes/adventure.tscn). All five floors start with the [authored maze data](godot/ELEMENTAL_LABYRINTHS_V1.json). The game builds one floor at a time. Original artwork and the [atlas import manifest](godot/ADVENTURE_ATLASES_V1.json) are included. No online service is needed to play.
 
-| Action | Keyboard/mouse | Controller |
-|---|---|---|
-| Move/look | WASD / mouse | Left/right sticks |
-| Light / heavy | Left / right mouse | R1 / Triangle |
-| Guard / dodge | Q / Space | L1 / Circle |
-| Interact / heal | E / F | Cross / Square |
-| Equipped weapon | 1–5 or brackets | D-pad left/right |
-| Sprint | Shift | Left stick press |
-| Journal / pause | Tab / Esc | Back / Start |
-| Save / performance | F5 / F9 | Pause menu |
+Run these tools from the project root with Python 3.12. Supply `--godot` followed by the engine path to each. Tests use separate saves and write reports under `.codex-local`.
 
-## Saves and performance
-
-The new adventure uses its own adventure_v1.json and validated backup in Godot user storage.
-It does not overwrite the legacy save. Tests use isolated files under .codex-local.
-Only one floor is active. Geometry is batched; wall collision is merged.
-AI uses a shared navigation cache at10Hz, at most8 regular actors plus1 boss, and24 combined projectiles.
-GL Compatibility, a 60 FPS cap, 75% render scale and shadow-free lighting are defaults.
-The pause menu offers 60%, 75% and 100% rendering.
-The low-power option also caps rendering at 45 FPS; balanced and native use 60 FPS.
-Relic upgrades improve dive speed, fire protection, dodge stamina cost and magical map sight.
-
-## Verify and continue
-
-Run python tools/codex/check_adventure.py --godot <executable> --render.
-It checks legacy regressions, state/player, physical world topology, combat, the whole progression,
-main-game transitions and real OpenGL rendering. Logs/captures are local under .codex-local/overhaul.
-See OVERHAUL_BLUEPRINT_V1.md, ADVENTURE_INTERFACES_V1.md and CODEX_HANDOFF.md.
-
-Current presentation uses inexpensive3D creature and weapon silhouettes plus ready environment textures.
-Delivered new art remains preserved for reviewed extraction and animation work.
-Physical controller feel and long-session balance still need human playtesting.
+| Tool | Purpose |
+|---|---|
+| [check_godot.py](tools/codex/check_godot.py) | Import, legacy regression tests and scene boot |
+| [check_earth_trial.py](tools/codex/check_earth_trial.py) | Integrated suites across all five floors, controls, art and progression |
+| [measure_adventure.py](tools/codex/measure_adventure.py) | Choose `--suite motion` for real-time movement, `stress` for crowded encounters, `journey` for a fresh fixed-clock playthrough or `all` for all three |

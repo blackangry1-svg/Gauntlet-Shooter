@@ -1,4 +1,4 @@
-param([switch]$Editor, [switch]$WaterLake, [switch]$FireLake, [switch]$WindChasm, [switch]$Aether, [switch]$LowPower)
+param([switch]$Editor, [switch]$EarthTrial, [switch]$WaterLake, [switch]$FireLake, [switch]$WindChasm, [switch]$Aether, [switch]$LowPower)
 $ErrorActionPreference = 'Stop'
 $projectRoot = Join-Path $PSScriptRoot 'godot'
 $godotCommand = Get-Command godot -ErrorAction SilentlyContinue
@@ -32,6 +32,10 @@ if ($Aether) { $playOptions += '--aether-trial' }
 elseif ($WindChasm) { $playOptions += '--wind-chasm-trial' }
 elseif ($FireLake) { $playOptions += '--fire-lake-trial' }
 elseif ($WaterLake) { $playOptions += '--water-lake-trial' }
+elseif ($EarthTrial) {
+    $trialDirectory = Join-Path $env:APPDATA 'Godot\app_userdata\Gauntlet Souls-FPS'
+    $playOptions += '--adventure-save=' + (Join-Path $trialDirectory 'earth_width_trial_v1.json')
+}
 if ($LowPower) { $playOptions += '--adventure-low-power' }
 if ($playOptions.Count) { $gameArguments += @('--') + $playOptions }
 & $godotPath @gameArguments

@@ -91,9 +91,15 @@ The normal-speed beach playback exposed the same long frame at the first refuge 
 
 ### Entering the archive
 
-Two isolated runs attributed the first visible pause to several costs. The first message took 47–50 ms to draw and the first silver deck took 23–29 ms, measured separately. The first change to the saved state also wrote a checkpoint. Teach the bridge motif with a small inlay on solid ground at each false bookshelf, rendered by one batch with no collisions. Introduce the missing memory in a brief arrival message. Protect recovery messages and old saves. Keep the actual paths invisible and impassable until Sight, and save the first use immediately.
+Two isolated runs attributed the first visible pause to several costs. The first message took 47–50 ms to draw and the first silver deck took 23–29 ms, measured separately. The first use also saved the discovery flag. Teach the bridge motif with a small inlay on solid ground at each false bookshelf, rendered by one batch with no collisions. Introduce the missing memory in a brief arrival message. Protect recovery messages and old saves. Keep the actual paths invisible and impassable until Sight, and save the first use immediately.
 
 A chest currently emits several notifications for one action. React to changes in the local floor flags and the state of the seal road once per actual change. Preserve forced refresh for a new floor, direct scene rebuilds, and transient Sight changes. Verify with a counter on chest interactions, unrelated rewards and gates, then repeat the crossing, a full campaign and both frame profiles. Keep track of individual pauses in addition to typical frame times.
+
+### Saving on slower disks
+
+Separate the cost of making a snapshot, validating a write and rotating the files. An isolated alternating test in the local app-data tree and workspace recorded roughly 0.24 ms to encode the same state. Much more time went into walking existing directories and reading the new file after reopening it. Try checking the one parent directory before creating missing parents. Write the temporary file in truncating read/write mode, flush, seek back and verify the exact bytes through the same handle. Share one envelope and snapshot validator with ordinary loads. Close the handle before any rename.
+
+Keep milestones synchronous, the on-disk format unchanged and a valid backup until a verified replacement is ready. Refuse malformed state, partial reads, later schemas or I/O failures. Exercise new directories, a long stale temporary file, invalid live data, a blocked temporary path, a future primary and a bad primary with a good backup. Compare latency at both locations, run the full checks and retry on copies of existing profiles. Record startup and first-use pauses honestly.
 
 ## Delivery
 

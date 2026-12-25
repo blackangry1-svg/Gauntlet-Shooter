@@ -719,6 +719,9 @@ func _decode_save(path: String, diagnostic: Dictionary = {}) -> Dictionary:
 	if bytes.size() != size or (read_error != OK and read_error != ERR_FILE_EOF):
 		diagnostic["io_error"] = read_error
 		return {}
+	return _decode_envelope(bytes, diagnostic)
+
+func _decode_envelope(bytes: PackedByteArray, diagnostic: Dictionary = {}) -> Dictionary:
 	var decoder: JSON = JSON.new()
 	if decoder.parse(bytes.get_string_from_utf8()) != OK:
 		return {}
@@ -742,20 +745,28 @@ func save_game() -> bool:
 	if awaiting_book or _save_read_only or save_path.is_empty():
 		return false
 	var absolute_path: String = ProjectSettings.globalize_path(save_path)
-	if DirAccess.make_dir_recursive_absolute(absolute_path.get_base_dir()) != OK:
+	var parent := absolute_path.get_base_dir()
+	if not DirAccess.dir_exists_absolute(parent) and DirAccess.make_dir_recursive_absolute(parent) != OK:
 		return false
 	var temporary: String = absolute_path + ".tmp"
 	var backup: String = absolute_path + ".bak"
 	var payload: String = JSON.stringify(export_snapshot(), "", true)
-	var file: FileAccess = FileAccess.open(temporary, FileAccess.WRITE)
+	var file: FileAccess = FileAccess.open(temporary, FileAccess.WRITE_READ)
 	if file == null:
 		message.emit("Unable to save adventure progress.")
 		return false
-	file.store_string(JSON.stringify({"schema": SCHEMA_VERSION, "payload": payload, "sha256": payload.sha256_text()}))
+	var expected := JSON.stringify({"schema": SCHEMA_VERSION, "payload": payload, "sha256": payload.sha256_text()}).to_utf8_buffer()
+	file.store_buffer(expected)
 	file.flush()
-	var write_error: Error = file.get_error()
+	# Check the flushed bytes before touching either recoverable file.
+	var verified := file.get_error() == OK and file.get_position() == expected.size() and file.get_length() == expected.size()
+	if verified:
+		file.seek(0)
+		var stored := file.get_buffer(expected.size())
+		var status := file.get_error()
+		verified = (status == OK or status == ERR_FILE_EOF) and stored == expected and not _decode_envelope(stored).is_empty()
 	file.close()
-	if write_error != OK or _decode_save(temporary).is_empty():
+	if not verified:
 		DirAccess.remove_absolute(temporary)
 		return false
 	var rotated: bool = false

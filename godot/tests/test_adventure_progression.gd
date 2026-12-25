@@ -247,6 +247,7 @@ func _test_unreadable_startup() -> void:
 	reopened.save_path = inaccessible_path
 	reopened._open_journey()
 	_check("I/O failure preserves slot and tells player to restore access", reopened.save_path == inaccessible_path and reopened.startup_notice.contains("Restore file access") and not reopened.save_game())
+	_check("a read-only session retains a clear explanation", reopened.save_warning == reopened.startup_notice and not reopened.save_warning.is_empty())
 	for slot: int in range(1, 5):
 		var sibling := original_path + ".recovery" + ("-" + str(slot) if slot > 1 else "")
 		_write_file(sibling, original)
@@ -256,6 +257,58 @@ func _test_unreadable_startup() -> void:
 	_check("startup bounds recovery scan and preserves final occupied slot", reopened.startup_notice.contains("All recovery slots") and not reopened.save_game() and FileAccess.get_file_as_bytes(reopened.save_path) == original)
 	reopened.free()
 	state.free()
+
+func _test_mixed_versions() -> void:
+	var base := isolated_path + ".mixed-" + str(Time.get_ticks_usec())
+	var later := JSON.stringify({"schema": StateScript.SCHEMA_VERSION + 1, "payload": "other version"}).to_utf8_buffer()
+	var damaged := "unreadable original".to_utf8_buffer()
+	for kind: String in ["newer", "broken"]:
+		var path := base + "-" + kind
+		var foreign := later if kind == "newer" else damaged
+		var backup := path + ".bak"
+		var spare := backup + ".v2"
+		var hero := _new_state()
+		hero.save_path = path
+		hero.souls = 11
+		_check(kind + " backup fixture starts with a good primary", hero.save_game())
+		var start := FileAccess.get_file_as_bytes(path)
+		_write_file(backup, foreign)
+		hero.souls = 22
+		_check(kind + " backup survives a live save", hero.save_game() and FileAccess.get_file_as_bytes(backup) == foreign)
+		_check(kind + " backup redirects rotation to the previous compatible primary", FileAccess.file_exists(spare) and FileAccess.get_file_as_bytes(spare) == start)
+		var second := FileAccess.get_file_as_bytes(path)
+		hero.souls = 33
+		_check(kind + " backup allows another rotation and reload", hero.save_game() and FileAccess.file_exists(spare) and FileAccess.get_file_as_bytes(spare) == second and hero.load_game() and hero.souls == 33)
+		var book := _new_state()
+		book.save_path = path
+		book.awaiting_book = true
+		_check(kind + " primary still wins in preview", not book.preview_book(0).get("recovered",true))
+		DirAccess.rename_absolute(path, path + ".interrupted")
+		var view: Dictionary = book.preview_book(0)
+		_check(kind + " compatible backup appears without a preview write", view.status == "continue" and view.get("recovered",false) and not FileAccess.file_exists(path))
+		_check(kind + " missing primary restores the previous progress", book.select_book(0) and book.souls == 22 and book.save_path == path and not book.startup_notice.is_empty())
+		_write_file(path, damaged)
+		_check(kind + " broken primary recovers and can save again", hero.load_game() and hero.souls == 22 and hero.save_game() and FileAccess.get_file_as_bytes(backup) == foreign)
+		var safe := FileAccess.get_file_as_bytes(path)
+		_write_file(spare, later)
+		hero.souls = 44
+		_check(kind + " two protected copies block rotation before touching any file", not hero.save_game() and FileAccess.get_file_as_bytes(path) == safe and FileAccess.get_file_as_bytes(backup) == foreign and FileAccess.get_file_as_bytes(spare) == later and not FileAccess.file_exists(path + ".tmp"))
+		_check(kind + " blocked rotation explains the problem", hero.save_warning.contains("protected"))
+		_write_file(spare, second)
+		_check(kind + " automatic retry also clears the warning", hero.save_game() and hero.save_warning.is_empty())
+		_write_file(path, later)
+		_check(kind + " newer primary still takes precedence over a compatible fallback", not hero.load_game() and hero.souls == 44)
+		hero.free()
+		book.free()
+	var blocked := _new_state()
+	blocked.save_path = base + "-blocked"
+	_check("backup I/O fixture starts normally", blocked.save_game())
+	var original := FileAccess.get_sha256(blocked.save_path)
+	DirAccess.make_dir_recursive_absolute(blocked.save_path + ".bak")
+	blocked.souls = 123
+	_check("an inaccessible backup blocks replacement safely", not blocked.save_game() and FileAccess.get_sha256(blocked.save_path) == original and not FileAccess.file_exists(blocked.save_path + ".bak.v2"))
+	_check("blocked backup distinguishes file access from two protected copies", blocked.save_warning.contains("access"))
+	blocked.free()
 
 func _test_map_persistence() -> void:
 	var state: Node = _new_state()
@@ -361,6 +414,7 @@ func _test_refuge_write() -> void:
 func _run() -> void:
 	_test_refuge_write()
 	_test_unreadable_startup()
+	_test_mixed_versions()
 	_test_map_persistence()
 	await _test_jump_crossing()
 	_test_levels_and_equipment()

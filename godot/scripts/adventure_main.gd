@@ -10,18 +10,65 @@ var player
 var director
 var hud
 var environment: Environment
-var earth_sky: Sky
-var wind_sky: Sky
+const HORIZONS := ["saltwatch","bellways","oathforge","windglass","witnesses"]
+const ZENITH := [Color("544066"),Color("061322"),Color("180e19"),Color("0d47a7"),Color("090820")]
+const DEPTH := [Color("244658"),Color("07252b"),Color("602422"),Color("acb7ef"),Color("0b0921")]
+var sky_floor := -1
 var pending_floor: int = -1
 var state: Node
+var books: CanvasLayer
+
+# The title opens before a hero exists. Preserve existing bindings and provide
+# the same pad navigation for the books, refuge, forge and ending.
+func _bind_menus() -> void:
+	var keys := {"ui_accept":JOY_BUTTON_A, "ui_cancel":JOY_BUTTON_B,
+		"ui_up":JOY_BUTTON_DPAD_UP, "ui_down":JOY_BUTTON_DPAD_DOWN,
+		"ui_left":JOY_BUTTON_DPAD_LEFT, "ui_right":JOY_BUTTON_DPAD_RIGHT}
+	for action: String in keys:
+		var button := InputEventJoypadButton.new()
+		button.device = -1
+		button.button_index = keys[action]
+		if not InputMap.action_has_event(action,button):
+			InputMap.action_add_event(action,button)
+		if action in ["ui_accept","ui_cancel"]:
+			continue
+		var axis := InputEventJoypadMotion.new()
+		axis.device = -1
+		axis.axis = JOY_AXIS_LEFT_Y if action in ["ui_up","ui_down"] else JOY_AXIS_LEFT_X
+		axis.axis_value = -1.0 if action in ["ui_up","ui_left"] else 1.0
+		if not InputMap.action_has_event(action,axis):
+			InputMap.action_add_event(action,axis)
 
 func _ready() -> void:
+	_bind_menus()
 	state = get_tree().root.get_node("Adventure")
 	var legacy: Node = get_tree().root.get_node_or_null("Global")
 	if legacy != null:
 		legacy.process_mode = Node.PROCESS_MODE_DISABLED
+	if state.awaiting_book:
+		books = load("res:/" + "/scripts/journey_books.gd").new()
+		add_child(books)
+		books.chosen.connect(_open_book)
+		books.open(state)
+		Engine.max_fps = 30
+		return
+	_start_adventure()
+
+func _open_book(index: int) -> void:
+	# Retire title input before the same button can use a lever or swing a weapon.
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if not state.select_book(index):
+		books.retry()
+		return
+	books.queue_free()
+	books = null
+	_start_adventure()
+
+func _start_adventure() -> void:
 	if DisplayServer.get_name() != "headless":
 		Engine.max_fps = 60
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
 	_setup_environment()
 	world = WorldScript.new()
 	world.name = "MazeWorld"
@@ -35,6 +82,7 @@ func _ready() -> void:
 	director.name = "Encounters"
 	add_child(director)
 	director.configure(state, world, player)
+	player.encounters = director
 	hud = HUDScript.new()
 	hud.name = "AdventureHUD"
 	add_child(hud)
@@ -49,27 +97,17 @@ func _ready() -> void:
 	director.message.connect(hud.show_message)
 	state.floor_changed.connect(_request_floor)
 	player.died.connect(_on_died)
+	player.sight_requested.connect(world.toggle_sight.bind(player))
+	world.chart_changed.connect(hud.on_chart_changed)
 	_load_floor(state.current_floor)
 	if not state.startup_notice.is_empty():
 		hud.show_message(state.startup_notice)
 		hud.notice_time = 12.0
-		hud.save_status.text = state.startup_notice
 
 func _setup_environment() -> void:
 	var holder := WorldEnvironment.new()
 	environment = Environment.new()
 	environment.background_mode = Environment.BG_COLOR
-	var sky_material := ProceduralSkyMaterial.new()
-	sky_material.sky_top_color = Color(0.15, 0.3, 0.48)
-	sky_material.sky_horizon_color = Color(0.74, 0.79, 0.72)
-	sky_material.ground_bottom_color = Color(0.08, 0.14, 0.18)
-	sky_material.ground_horizon_color = Color(0.52, 0.63, 0.64)
-	sky_material.sun_angle_max = 12.0
-	var sky := Sky.new()
-	sky.sky_material = sky_material
-	sky.process_mode = Sky.PROCESS_MODE_QUALITY
-	earth_sky = sky
-	environment.sky = sky
 	environment.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
 	environment.ambient_light_color = Color(0.62, 0.68, 0.75)
 	environment.ambient_light_energy = 0.8
@@ -83,6 +121,34 @@ func _setup_environment() -> void:
 	sun.light_energy = 0.65
 	sun.shadow_enabled = false
 	add_child(sun)
+
+func _horizon(index: int) -> void:
+	if index == sky_floor:
+		return
+	# Hold one panorama at a time. No streaming, simulation or animated lighting.
+	var sky := Sky.new()
+	sky.process_mode = Sky.PROCESS_MODE_QUALITY
+	sky.radiance_size = Sky.RADIANCE_SIZE_32
+	var material := ShaderMaterial.new()
+	var path: String = "res:/" + "/assets/biomes/" + HORIZONS[index] + "_v1.png"
+	if ResourceLoader.exists(path):
+		material.shader = preload("res:/" + "/assets/saltwatch.gdshader")
+		material.set_shader_parameter("horizon", load(path))
+		material.set_shader_parameter("ceiling_color", ZENITH[index])
+		material.set_shader_parameter("floor_color", DEPTH[index])
+		material.set_shader_parameter("rotation", [0.705,0.216,0.382,0.364,0.162][index])
+		material.set_shader_parameter("equator", [0.529,0.56,0.61,0.55,0.492][index])
+		material.set_shader_parameter("exposure", [1.0,0.88,0.93,0.92,1.0][index])
+		material.set_shader_parameter("shore", index == 0)
+	elif index == 4 or index == 3:
+		material.shader = preload("res:/" + "/assets/aether_sky.gdshader") if index == 4 else preload("res:/" + "/assets/wind_horizon.gdshader")
+	else:
+		environment.background_mode = Environment.BG_COLOR
+		return
+	sky.sky_material = material
+	environment.sky = sky
+	environment.background_mode = Environment.BG_SKY
+	sky_floor = index
 
 func _request_floor(index: int) -> void:
 	pending_floor = index
@@ -110,31 +176,37 @@ func _on_floor_built(index: int) -> void:
 		if world.is_walkable(cell + direction):
 			player.rotation.y = atan2(-float(direction.x), -float(direction.y))
 			break
+	player.camera.rotation.x = 0.0
+	if (index == 4 and cell == Vector2i(5, 23)) or (index == 0 and cell == Vector2i(1, 1)):
+		player.rotation.y = -PI * 0.5
 	var spec: Dictionary = world.active_spec
 	var color: Color = spec.get("color", Color(0.25, 0.35, 0.3))
-	if index == 3 and wind_sky == null:
-		var material := ShaderMaterial.new()
-		material.shader = load("res:/" + "/assets/wind_horizon.gdshader")
-		wind_sky = Sky.new()
-		wind_sky.radiance_size = Sky.RADIANCE_SIZE_32
-		wind_sky.process_mode = Sky.PROCESS_MODE_QUALITY
-		wind_sky.sky_material = material
-	environment.sky = wind_sky if index == 3 else earth_sky
-	var open_sky: bool = index in [0, 3]
-	environment.background_mode = Environment.BG_SKY if open_sky else Environment.BG_COLOR
+	_horizon(index)
 	environment.fog_density = 0.0035 if index == 0 else 0.016
 	if index == 1 or index == 2:
 		environment.fog_density = 0.006
 	if index == 3:
 		environment.fog_density = 0.0045
-	environment.fog_sky_affect = 0.0 if open_sky else 1.0
+	environment.fog_sky_affect = 0.0
 	environment.background_color = Color(0.09, 0.065, 0.075) if index == 2 else color.darkened(0.55)
 	environment.fog_light_color = Color(0.28, 0.20, 0.22) if index == 2 else color.lightened(0.2)
+	if index == 1:
+		environment.fog_light_color = Color("336174")
+	if index == 0:
+		environment.fog_light_color = Color("b28a7c")
 	if index == 3:
 		environment.fog_light_color = Color(0.52, 0.56, 0.65)
+	if index == 4:
+		environment.fog_density = 0.0043
+		environment.fog_light_color = Color("534772")
 	director.load_floor(index, spec)
-	hud.show_message("Entered " + str(spec.get("name", "the labyrinth")) + ". Find the local key and a return route.")
+	hud.notice_time = 0.0
+	hud.timer = 0.0
 	hud.refresh_floor()
+	if index == 4 and not state.has_flag(4,"arcane_open") and not state.has_flag(4,"gate_open"):
+		hud.show_message("The Archivist hid a memory at the end of a silver path.")
+	if index == 0 and not state.has_item("sword"):
+		hud.show_message("Left stick to move    •    RB to strike    •    A to search" if not Input.get_connected_joypads().is_empty() else "WASD move    •    Left click strike    •    E search")
 
 func _travel(index: int) -> void:
 	if not state.change_floor(index):

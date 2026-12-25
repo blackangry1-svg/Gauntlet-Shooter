@@ -1,13 +1,13 @@
 {
   "schema_version": 2,
-  "date": "2026-11-30",
+  "date": "2026-12-25",
   "owner": "Codex",
   "status": "ACTIVE_CODEX",
   "canonical_game": "godot/project.godot",
   "legacy_browser": "repository root",
   "repository": "blackangry1-svg/Gauntlet-Shooter",
-  "branch": "codex/wind-chasm-crossing",
-  "base_branch": "codex/fire-lake-bridge",
+  "branch": "codex/aether-unwritten-crown",
+  "base_branch": "codex/wind-chasm-crossing",
   "local_history_preserved": "b19de8ea5552ee7378f24c01ad2070544bfcc0e8",
   "remote_main_at_capture": "28de50b1f283cc5046ff4b2f616fb70f17af3767",
   "backup": ".codex-local\\backups\\Gauntlet_Before_Codex_2026-10-10.zip",
@@ -16,170 +16,553 @@
   "selected_artwork_hashes_verified": 35,
   "runtime": {
     "engine": "4.7.2.stable.official.ed1daf0bf",
-    "render_samples": {
-      "balanced-final.log": {
-        "checks": 22,
-        "errors": [],
-        "samples": [
-          {
-            "floor": 0,
-            "median_ms": 16.645,
-            "p95_ms": 19.029,
-            "peak_active": 10,
-            "peak_hostile": 12
-          }
-        ]
+    "evidence": "CODEX_HANDOFF.md",
+    "headless_report": ".codex-local/aether/integrated/report.json",
+    "suite_count": 19,
+    "integrated_assertions_passed": 6117,
+    "suites": {
+      "test_suite": 95,
+      "test_adventure_state": 101,
+      "test_adventure_world": 179,
+      "test_adventure_combat": 92,
+      "test_adventure_campaign": 108,
+      "test_adventure_progression": 114,
+      "test_earth_width": 112,
+      "test_bellcourt": 28,
+      "test_water_lake": 67,
+      "test_fire_lake": 64,
+      "test_wind_chasm": 109,
+      "test_aether": 92,
+      "test_adventure_art": 1112,
+      "test_pilgrim_roads": 451,
+      "test_guardian_courts": 173,
+      "test_quest_trail": 3040,
+      "test_journey_books": 32,
+      "test_fireside": 115,
+      "test_camera_options": 33
+    },
+    "controls_file": "tower_controls_v1.json",
+    "includes_legacy_suite": true,
+    "rendered_checks": 198,
+    "rendered_checks_scope": "Two illuminated hall and Magister passes and two five-floor tours with scripted projectile load",
+    "separate_menu_runs": {
+      "controls": 36,
+      "journey_books": 38,
+      "fireside": 127,
+      "includes_headless_assertions": true
+    },
+    "physical_input": "Keyboard and controller events tested programmatically. No physical pad playtest.",
+    "errors": 0,
+    "warnings": 0,
+    "isolated_profiles": {
+      "books_booted_from_copies": 2,
+      "unchanged_original_or_backup_files": 4,
+      "format": 2,
+      "ammo_write_window_seconds": 1.5,
+      "backup_suffix": ".bak",
+      "secondary_suffix_if_protected": ".bak.v2",
+      "warning_visible_until_success": true,
+      "blocked_quit_keeps_session": true,
+      "quit_verified_on_both_presets": true,
+      "pending_ammo_confirmed_on_reopen": true
+    },
+    "first_start": {
+      "reference_candidate": "a08169c",
+      "initial_source_files": 575,
+      "tested_windows_entries": 8,
+      "wrapper": "Isolated Godot headless launch with the original Windows scripts, import on first invocation only.",
+      "entry_profiles": "Two book selectors, five floor trials and the second Aether preset",
+      "release_tree_files": 581,
+      "final_package_verification": "PR #8 and the local boots.json receipt for the commit in the archive comment"
+    },
+    "archive": {
+      "width_m": 99,
+      "depth_m": 81,
+      "bridge_span_m": 81,
+      "physical_outward_m": 161.5,
+      "page_excursion_m": 67.6,
+      "return_m": 89.8,
+      "physics_frames": 5335,
+      "swept_legs": 223
+    },
+    "art": {
+      "preserved_media_guide_catalog_and_maze_files": 97,
+      "canonical_sheets": 23,
+      "verified_cells": 635,
+      "distinct_foes": 17,
+      "new_source_and_presentation_pngs": 11,
+      "held_poses": {
+        "bellows_wyrm": 4,
+        "mirror_duelist": 2
       },
-      "low-final.log": {
-        "checks": 23,
-        "errors": [],
-        "samples": [
-          {
-            "floor": 0,
-            "median_ms": 22.269,
-            "p95_ms": 24.386,
-            "peak_active": 8,
-            "peak_hostile": 12
-          }
-        ]
+      "shield": "v2"
+    },
+    "pilgrimage": {
+      "fixed_hz": 60,
+      "perfect_aim_and_route": true,
+      "seeded_rewards": false,
+      "order": [
+        1,
+        2,
+        3,
+        4,
+        3,
+        2,
+        1,
+        2,
+        3,
+        4,
+        5
+      ],
+      "steps": 120294,
+      "keeper_arches": 2,
+      "damage_events": 65,
+      "flasks_used": 9,
+      "deaths": 0,
+      "final_level": 9,
+      "completed": true
+    },
+    "frame_test": {
+      "renderer": "Godot GL Compatibility",
+      "device": "Intel Core i5-1035G1 and Intel UHD",
+      "logical_cores": 8,
+      "window": [
+        1280,
+        720
+      ],
+      "balanced": {
+        "scale": 0.75,
+        "cap": 60
       },
-      "all-floors.log": {
-        "checks": 33,
-        "errors": [],
-        "samples": [
-          {
-            "floor": 0,
-            "median_ms": 16.603,
-            "p95_ms": 19.471,
-            "peak_active": 10,
-            "peak_hostile": 0
-          },
-          {
-            "floor": 1,
-            "median_ms": 16.649,
-            "p95_ms": 18.008,
-            "peak_active": 8,
-            "peak_hostile": 3
-          },
-          {
-            "floor": 2,
-            "median_ms": 16.659,
-            "p95_ms": 17.72,
-            "peak_active": 8,
-            "peak_hostile": 3
-          },
-          {
-            "floor": 3,
-            "median_ms": 16.702,
-            "p95_ms": 17.806,
-            "peak_active": 8,
-            "peak_hostile": 3
-          },
-          {
-            "floor": 4,
-            "median_ms": 16.643,
-            "p95_ms": 17.891,
-            "peak_active": 8,
-            "peak_hostile": 5
-          }
-        ]
+      "low_power": {
+        "scale": 0.6,
+        "cap": 45
+      },
+      "motion": [
+        {
+          "scene": "Saltwatch",
+          "preset": "Balanced",
+          "frames": 2322,
+          "cap": 60,
+          "median_ms": 16.804,
+          "p95_ms": 20.887,
+          "p99_ms": 32.163,
+          "worst_ms": 84.304,
+          "over_33ms": 20,
+          "first_two_s_peak_ms": 61.099,
+          "first_fire_peak_ms": 84.304,
+          "logical_cpus": 0.661
+        },
+        {
+          "scene": "Saltwatch",
+          "preset": "Low Power",
+          "frames": 1796,
+          "cap": 45,
+          "median_ms": 22.21,
+          "p95_ms": 24.43,
+          "p99_ms": 27.644,
+          "worst_ms": 107.457,
+          "over_33ms": 12,
+          "first_two_s_peak_ms": 58.274,
+          "first_fire_peak_ms": 107.457,
+          "logical_cpus": 0.459
+        },
+        {
+          "scene": "Hall to eastern lock",
+          "preset": "Balanced",
+          "frames": 2925,
+          "cap": 60,
+          "median_ms": 16.695,
+          "p95_ms": 20.046,
+          "p99_ms": 23.867,
+          "worst_ms": 106.924,
+          "over_33ms": 11,
+          "first_two_s_peak_ms": 106.924,
+          "logical_cpus": 0.544
+        },
+        {
+          "scene": "Hall to eastern lock",
+          "preset": "Low Power",
+          "frames": 2213,
+          "cap": 45,
+          "median_ms": 22.11,
+          "p95_ms": 23.898,
+          "p99_ms": 24.769,
+          "worst_ms": 80.531,
+          "over_33ms": 5,
+          "first_two_s_peak_ms": 80.531,
+          "logical_cpus": 0.4
+        }
+      ],
+      "stress": [
+        {
+          "floor": 5,
+          "scene": "illuminated crossing",
+          "preset": "Balanced",
+          "frames": 240,
+          "median_ms": 16.815,
+          "p95_ms": 19.484,
+          "p99_ms": 20.594,
+          "worst_ms": 46.777,
+          "over_33ms": 1,
+          "awake_max": 8,
+          "hostile_max": 12,
+          "draw_calls_max": 144,
+          "nodes_max": 674
+        },
+        {
+          "floor": 5,
+          "scene": "magister",
+          "preset": "Balanced",
+          "frames": 240,
+          "median_ms": 17.155,
+          "p95_ms": 21.134,
+          "p99_ms": 29.485,
+          "worst_ms": 31.136,
+          "over_33ms": 0,
+          "awake_max": 8,
+          "hostile_max": 12,
+          "draw_calls_max": 166,
+          "nodes_max": 668
+        },
+        {
+          "floor": 5,
+          "scene": "illuminated crossing",
+          "preset": "Low Power",
+          "frames": 240,
+          "median_ms": 21.795,
+          "p95_ms": 26.305,
+          "p99_ms": 27.182,
+          "worst_ms": 33.404,
+          "over_33ms": 1,
+          "awake_max": 8,
+          "hostile_max": 12,
+          "draw_calls_max": 144,
+          "nodes_max": 674
+        },
+        {
+          "floor": 5,
+          "scene": "magister",
+          "preset": "Low Power",
+          "frames": 240,
+          "median_ms": 22.308,
+          "p95_ms": 24.129,
+          "p99_ms": 25.18,
+          "worst_ms": 31.013,
+          "over_33ms": 0,
+          "awake_max": 8,
+          "hostile_max": 12,
+          "draw_calls_max": 166,
+          "nodes_max": 668
+        },
+        {
+          "floor": 1,
+          "scene": "Earth",
+          "preset": "Balanced",
+          "frames": 240,
+          "median_ms": 16.678,
+          "p95_ms": 20.855,
+          "p99_ms": 23.365,
+          "worst_ms": 37.18,
+          "over_33ms": 1,
+          "awake_max": 10,
+          "hostile_max": 12,
+          "draw_calls_max": 152,
+          "nodes_max": 666
+        },
+        {
+          "floor": 2,
+          "scene": "Water",
+          "preset": "Balanced",
+          "frames": 240,
+          "median_ms": 16.649,
+          "p95_ms": 17.543,
+          "p99_ms": 18.042,
+          "worst_ms": 18.224,
+          "over_33ms": 0,
+          "awake_max": 8,
+          "hostile_max": 12,
+          "draw_calls_max": 144,
+          "nodes_max": 731
+        },
+        {
+          "floor": 3,
+          "scene": "Fire",
+          "preset": "Balanced",
+          "frames": 240,
+          "median_ms": 16.643,
+          "p95_ms": 17.881,
+          "p99_ms": 18.307,
+          "worst_ms": 18.693,
+          "over_33ms": 0,
+          "awake_max": 8,
+          "hostile_max": 12,
+          "draw_calls_max": 139,
+          "nodes_max": 694
+        },
+        {
+          "floor": 4,
+          "scene": "Wind",
+          "preset": "Balanced",
+          "frames": 240,
+          "median_ms": 16.666,
+          "p95_ms": 18.143,
+          "p99_ms": 20.337,
+          "worst_ms": 22.442,
+          "over_33ms": 0,
+          "awake_max": 8,
+          "hostile_max": 12,
+          "draw_calls_max": 146,
+          "nodes_max": 702
+        },
+        {
+          "floor": 5,
+          "scene": "Aether",
+          "preset": "Balanced",
+          "frames": 240,
+          "median_ms": 16.629,
+          "p95_ms": 18.439,
+          "p99_ms": 18.971,
+          "worst_ms": 19.167,
+          "over_33ms": 0,
+          "awake_max": 8,
+          "hostile_max": 12,
+          "draw_calls_max": 152,
+          "nodes_max": 665
+        },
+        {
+          "floor": 1,
+          "scene": "Earth",
+          "preset": "Low Power",
+          "frames": 240,
+          "median_ms": 22.188,
+          "p95_ms": 24.011,
+          "p99_ms": 25.356,
+          "worst_ms": 27.86,
+          "over_33ms": 0,
+          "awake_max": 8,
+          "hostile_max": 12,
+          "draw_calls_max": 152,
+          "nodes_max": 666
+        },
+        {
+          "floor": 2,
+          "scene": "Water",
+          "preset": "Low Power",
+          "frames": 240,
+          "median_ms": 22.268,
+          "p95_ms": 28.47,
+          "p99_ms": 35.746,
+          "worst_ms": 48.511,
+          "over_33ms": 8,
+          "awake_max": 8,
+          "hostile_max": 12,
+          "draw_calls_max": 159,
+          "nodes_max": 731
+        },
+        {
+          "floor": 3,
+          "scene": "Fire",
+          "preset": "Low Power",
+          "frames": 240,
+          "median_ms": 22.326,
+          "p95_ms": 27.908,
+          "p99_ms": 36.718,
+          "worst_ms": 42.612,
+          "over_33ms": 3,
+          "awake_max": 8,
+          "hostile_max": 12,
+          "draw_calls_max": 154,
+          "nodes_max": 694
+        },
+        {
+          "floor": 4,
+          "scene": "Wind",
+          "preset": "Low Power",
+          "frames": 240,
+          "median_ms": 22.235,
+          "p95_ms": 26.577,
+          "p99_ms": 30.862,
+          "worst_ms": 36.266,
+          "over_33ms": 1,
+          "awake_max": 8,
+          "hostile_max": 12,
+          "draw_calls_max": 162,
+          "nodes_max": 702
+        },
+        {
+          "floor": 5,
+          "scene": "Aether",
+          "preset": "Low Power",
+          "frames": 240,
+          "median_ms": 22.574,
+          "p95_ms": 25.317,
+          "p99_ms": 30.659,
+          "worst_ms": 49.797,
+          "over_33ms": 1,
+          "awake_max": 8,
+          "hostile_max": 12,
+          "draw_calls_max": 167,
+          "nodes_max": 665
+        }
+      ],
+      "note": "Movement includes first actions and saves. Each shorter stress view measures 240 frames after 120 warm-up frames with twelve scripted hostile shots. Mean CPU counts OS process time divided by elapsed time.",
+      "report_folder": "20261224-202645-280876",
+      "prior_run": {
+        "revision": "9184ce5",
+        "discarded_balanced_five_floor": "20261224-194001-903103",
+        "reason": "Windows invalidated the output device during one Balanced run. The engine reported a WASAPI buffer error.",
+        "repeated_stress_pass": "20261224-194850-887558",
+        "normal_audio": true
       }
     },
-    "evidence": "CODEX_HANDOFF.md",
-    "headless_report": ".codex-local/wind-chasm/integrated/report.json",
-    "physical_input": "User playtest pending",
-    "integrated_assertions_passed": 1010,
-    "rendered_checks": 75,
-    "suites": {
-      "legacy": 95,
-      "state": 93,
-      "world": 177,
-      "combat": 92,
-      "campaign": 94,
-      "progression": 86,
-      "earth_physics": 107,
-      "bellcourt": 28,
-      "water_lake": 67,
-      "fire_lake": 62,
-      "wind_chasm": 109
+    "write_comparison": {
+      "method": "Full seeded writes in alternating order for each method on the local drive and in the synced workspace. Two runs with the first two writes per location and method omitted from each. Short isolated samples, not player frame measurements.",
+      "n_per_method_per_location": 44,
+      "local_appdata": {
+        "original_ms": 11.764,
+        "checked_temporary_ms": 8.031,
+        "protected_rotation_ms": 9.079,
+        "protected_rotation_p95_ms": 12.336,
+        "protected_rotation_max_ms": 16.062
+      },
+      "workspace": {
+        "original_ms": 12.031,
+        "checked_temporary_ms": 8.381,
+        "protected_rotation_ms": 8.437,
+        "protected_rotation_p95_ms": 12.139,
+        "protected_rotation_max_ms": 13.212
+      }
     },
-    "acceptance_note": "Real Wind input, landings, falls, lateral trim, bridge collision, refuge shortcut and retained legacy progress passed on the Godot physics path.",
-    "errors": 0,
-    "warnings": [],
-    "water_lake_render": {
-      "hardware": "Intel Core i5-1035G1 / Intel UHD Graphics",
-      "window": [
-        1280,
-        720
-      ],
-      "warmup_frames": 120,
-      "measured_frames": 240,
-      "regular_active": 8,
-      "hostile_projectiles": 12,
-      "balanced_ms": {
-        "median": 16.696,
-        "p95": 19.181
-      },
-      "low_power_ms": {
-        "median": 22.192,
-        "p95": 25.009
-      },
-      "evidence": ".codex-local/water-lake"
+    "acceptance_note": "Automated player and rendering evidence. Brief first-use and save pauses remain possible. Long sessions, discovery and difficulty need human feedback.",
+    "first_sight": {
+      "sample": "Low Power, four new trial launches per revision, normal saves, first activation only",
+      "measure": "Elapsed milliseconds from return of toggle to next process signal. Not a whole frame.",
+      "before_revision": "d40e1e8",
+      "after_revision": "bfd66f3",
+      "before_median": 14.264,
+      "after_median": 1.329,
+      "before_save_median": 10.98,
+      "after_save_median": 21.232,
+      "diagnostic": "One collision-only probe exited with 0xC0000005 after logging all five samples. Two clean repeats. Cause unconfirmed.",
+      "checked_menu_exits_and_reopens": 2
     },
-    "fire_lake_render": {
-      "hardware": "Intel Core i5-1035G1 / Intel UHD Graphics",
-      "window": [
-        1280,
-        720
-      ],
-      "warmup_frames": 120,
-      "measured_frames": 240,
-      "regular_active": 8,
-      "hostile_projectiles": 12,
-      "total_projectiles_peak": 14,
-      "balanced_ms": {
-        "median": 16.504,
-        "p95": 21.686
-      },
-      "low_power_ms": {
-        "median": 22.278,
-        "p95": 23.766
-      },
-      "evidence": ".codex-local/fire-lake"
-    },
-    "wind_chasm_render": {
-      "hardware": "Intel Core i5-1035G1 / Intel UHD Graphics",
-      "window": [
-        1280,
-        720
-      ],
-      "warmup_frames": 120,
-      "measured_rim_frames": 240,
-      "regular_active": 8,
-      "hostile_projectiles": 12,
-      "balanced_ms": {
-        "median": 16.676,
-        "p95": 17.775,
-        "flight_median": 16.674,
-        "flight_p95": 17.676,
-        "flight_frames": 517
-      },
-      "low_power_ms": {
-        "median": 22.375,
-        "p95": 23.301,
-        "flight_median": 22.226,
-        "flight_p95": 22.474,
-        "flight_frames": 391
-      },
-      "evidence": ".codex-local/wind-chasm"
+    "paired_motion": {
+      "revision": "bf536b8",
+      "report_folder": "20261224-203606-529780",
+      "passed": 8,
+      "order": "Alternate the first location in each pair",
+      "profile_and_logs_switched_together": true,
+      "measurements": [
+        {
+          "route": "Shore",
+          "preset": "Balanced",
+          "location": "workspace",
+          "frames": 2393,
+          "median_ms": 16.658,
+          "p95_ms": 17.638,
+          "worst_ms": 48.348,
+          "first_two_s_ms": 39.042,
+          "rest_ms": 34.518,
+          "slow_frames": 5,
+          "logical_cores": 0.329
+        },
+        {
+          "route": "Shore",
+          "preset": "Balanced",
+          "location": "local_app_data",
+          "frames": 2398,
+          "median_ms": 16.677,
+          "p95_ms": 17.787,
+          "worst_ms": 43.67,
+          "first_two_s_ms": 25.761,
+          "rest_ms": 43.67,
+          "slow_frames": 1,
+          "logical_cores": 0.319
+        },
+        {
+          "route": "Shore",
+          "preset": "Low Power",
+          "location": "local_app_data",
+          "frames": 1800,
+          "median_ms": 22.175,
+          "p95_ms": 23.246,
+          "worst_ms": 50.588,
+          "first_two_s_ms": 24.493,
+          "rest_ms": 50.588,
+          "slow_frames": 1,
+          "logical_cores": 0.326
+        },
+        {
+          "route": "Shore",
+          "preset": "Low Power",
+          "location": "workspace",
+          "frames": 1800,
+          "median_ms": 22.248,
+          "p95_ms": 23.133,
+          "worst_ms": 43.558,
+          "first_two_s_ms": 29.656,
+          "rest_ms": 43.558,
+          "slow_frames": 4,
+          "logical_cores": 0.331
+        },
+        {
+          "route": "Hall",
+          "preset": "Balanced",
+          "location": "workspace",
+          "frames": 2888,
+          "median_ms": 16.67,
+          "p95_ms": 19.511,
+          "worst_ms": 51.526,
+          "first_two_s_ms": 51.526,
+          "slow_frames": 26,
+          "logical_cores": 0.348
+        },
+        {
+          "route": "Hall",
+          "preset": "Balanced",
+          "location": "local_app_data",
+          "frames": 2935,
+          "median_ms": 16.636,
+          "p95_ms": 19.493,
+          "worst_ms": 48.381,
+          "first_two_s_ms": 40.722,
+          "slow_frames": 4,
+          "logical_cores": 0.431
+        },
+        {
+          "route": "Hall",
+          "preset": "Low Power",
+          "location": "local_app_data",
+          "frames": 2213,
+          "median_ms": 22.208,
+          "p95_ms": 23.61,
+          "worst_ms": 62.035,
+          "first_two_s_ms": 62.035,
+          "slow_frames": 8,
+          "logical_cores": 0.374
+        },
+        {
+          "route": "Hall",
+          "preset": "Low Power",
+          "location": "workspace",
+          "frames": 2212,
+          "median_ms": 22.182,
+          "p95_ms": 23.673,
+          "worst_ms": 76.198,
+          "first_two_s_ms": 76.198,
+          "slow_frames": 11,
+          "logical_cores": 0.394
+        }
+      ]
     }
   },
   "implementation_backlog": [
-    "Physical controller and long-session balance playtest",
-    "Design additional elemental chambers using courtyard feedback",
-    "Integrate reviewed creature artwork and animation"
+    "Physical gamepad playtest of menus, precise aiming and gust steering",
+    "Blind playtest of route clarity, resource scarcity and late guardian difficulty",
+    "Review six held poses if new source drawings become available"
   ],
-  "next_milestone": "Playtest wayfinding at the rim and the feel of steering and landing on each Wind perch.",
+  "next_milestone": "Observe a first-time player crossing the veiled shelves and locating the east-bank mechanism without guidance.",
   "handoff": "CODEX_HANDOFF.md",
   "asset_catalog": "godot/ASSET_CATALOG_V1.json",
   "migration_commit": "a6ea40e9dedab32c5e7ce31a8825bddfdbe02a43",
@@ -193,35 +576,36 @@
     "errors": 0,
     "warnings": 0
   },
-  "implemented_milestone": "Windglass Warrens chasm, steerable Gale Mantle currents and timber return bridge",
+  "implemented_milestone": "The Unwritten Crown. Five wide labyrinths and a complete one-hero journey from the Saltwatch shore to dawn.",
   "implemented_features": [
-    "Shore driftwood opening; sword and buckler, finite bow/staff ammunition, spear",
-    "Five distinct 31x31 labyrinths with keys, gates, shortcuts, bosses and lift revisits",
-    "Dive at either landing, swim the six-metre-deep Water basin and recover the Tide Key. The bow operates the Fire bridge.",
-    "Aether Sight staff/spear seal revisits required before fifth floor",
-    "Captive merchant and upgrades to weapons, shield and traversal utilities",
-    "Isolated versioned adventure save with checksum and backup fallback",
-    "Bounded actors and projectiles, shared cached navigation, batched geometry",
-    "Relic tiers improve dive speed, fire protection, dodge economy and magical map sight",
-    "Earth9m/5.4m maze geometry with physical full-width gates and skyline",
-    "Mixed squads, level-aware hunting/retreat and safe refuges with bounded8/10/12activation",
-    "Schema2 XP/stat progression, legacy attunement, atomic kill loot and separate first-floor test save",
-    "Optional 27-metre Earth courtyard with three jump plinths, bell, persistent postern and one-time reward",
-    "Persistent chart, readable landmark symbols and journal return clues",
-    "Safe recovery slots, single checkpoint persistence and cached idle navigation",
-    "Nine-metre Water passages, two bronze diving bells, charted lake cells and a keyed winch with a persistent 144-metre shortcut.",
-    "Dedicated Water trial profile and dry respawn for old flooded checkpoints.",
-    "Nine-metre Fire passages open onto a 63 by 27 metre lava lake. One arrow lowers a 27-metre hinged bridge. The north-bank winch shortens the return by 324 metres.",
-    "A separate Fire trial starts with the bow equipped. An empty-quiver rack supports missed shots and a draw aid permits a capped low-Dexterity hero to solve the bridge.",
-    "Nine-metre Wind passages open into a 63-metre-square chasm. Four Gale Mantle currents connect three raised stone islands. A west windlass unfolds the timber bridge and opens the entrance postern.",
-    "Wind uses a separate trial profile. Physics-driven gust rides support lateral steering and reciprocal travel, with safe bank recovery and a persistent charted deck."
+    "A shore start with driftwood, a sword and timed buckler, finite bow and Ember Staff ammunition and the Valkyrie’s Spear.",
+    "Five 31 by 31 source mazes with nine-metre corridors, 5.4-metre walls, keys before gates, persistent shortcuts, guardian courts and return lifts.",
+    "Earth has an optional bell court with three jumping stones, a side door and a one-time reward.",
+    "Water has a six-metre-deep lake with two dive stations, a submerged Tide Key and a west sluice winch.",
+    "Fire has a 63 by 27 metre lava lake, bow switch, hinged bridge, spare arrows and a north-bank winch. Repeat falls rescue immediately.",
+    "Wind has a 63 metre square chasm, four steerable gusts between stone islands and a timber bridge for the return.",
+    "Earth and Fire require a revisit with Sight and the staff or spear for the Sun and Moon Seals. Defeat their Wardens for optional arches home.",
+    "Aether has two false shelves, nine islands in a 99 by 81 metre hall, twelve silver paths, the Witness Key, an optional page and an 81 metre gold bridge. A separate postern shortens the way back from the gate.",
+    "The Magister shows a landing echo through Sight. Return the Tower Heart at the crown. Stay at dawn or return to Saltwatch with gear.",
+    "Three independent campaign books, five separate trials, readback before rotation and protection for newer or unreadable backups. A failed write stays visible until the next verified save. Successive shots share a short save timer.",
+    "A local chart and journal, voluntary guidance, fireside tales, 26 named fires and travel to kindled fires on a cleared floor.",
+    "Flask rewards for exploration, Inga and the forge, level and weapon requirements and a late attunement option for capped heroes.",
+    "Animated hands and seventeen enemy types, readable attack warnings, a directional damage mark and timed bolt returns.",
+    "Controller sticks respond gradually, including after reconnecting. Mouse and stick speeds, dead zone, pitch direction, view, sway and sprint choices stay separate from campaign progress.",
+    "One active floor, batched geometry, shared cached navigation, limited patrols, 10 Hz AI decisions and a 24-projectile cap including at most 12 hostile shots."
   ],
   "original_godot_files_hash_verified": 105,
   "previous_release": {
-    "branch": "codex/fire-lake-bridge",
-    "commit": "4408ba1fdeeb9aaaa6a6bad6ba013bf43768f366",
-    "acceptance": "FIRE_LAKE_BLUEPRINT.md",
-    "pull_request": "https://github.com/blackangry1-svg/Gauntlet-Shooter/pull/6"
+    "branch": "codex/wind-chasm-crossing",
+    "commit": "a9eec3951635cfcbfa453a3a18834c889fceda5f",
+    "acceptance": "WIND_CHASM_BLUEPRINT.md",
+    "pull_request": "https://github.com/blackangry1-svg/Gauntlet-Shooter/pull/7"
   },
-  "earth_trial_implementation_commit": "4830ab600a7fd74d9971e260264e37702576aacb"
+  "earth_trial_implementation_commit": "4830ab600a7fd74d9971e260264e37702576aacb",
+  "pull_request": "https://github.com/blackangry1-svg/Gauntlet-Shooter/pull/8",
+  "gameplay_commit": "bfd66f3dd6f01a88001e372ced34e8b5128876f5",
+  "blueprint": "AETHER_CROWN_BLUEPRINT.md",
+  "player_guide": "AETHER_PLAYTEST.md",
+  "interfaces": "ADVENTURE_INTERFACES_V1.md",
+  "asset_manifest": "godot/ADVENTURE_ATLASES_V1.json"
 }

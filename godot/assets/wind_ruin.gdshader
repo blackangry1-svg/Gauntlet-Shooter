@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, shadows_disabled;
 uniform bool wall = false;
+uniform sampler2D rock : source_color, filter_linear_mipmap, repeat_enable;
 varying vec3 location;
 varying vec3 face;
 float tile_hash(vec2 key) {
@@ -31,5 +32,7 @@ void fragment() {
 	float aa = clamp(fwidth(d), 0.008, 0.18);
 	float grout = smoothstep(0.018 - aa, 0.047 + aa, d);
 	float rim = (1.0 - smoothstep(0.045, 0.12 + aa, d)) * grout;
-	ALBEDO = mix(face_color * 0.53, face_color, grout) + vec3(0.028) * rim;
+	float veins = texture(rock, p * vec2(0.23,0.27)).g;
+	face_color *= vec3(1.24,1.28,1.36)*(0.80+veins*1.31);
+	ALBEDO = mix(face_color * 0.55, face_color, grout) + vec3(0.064) * rim;
 }

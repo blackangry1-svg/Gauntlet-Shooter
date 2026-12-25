@@ -1,6 +1,8 @@
 class_name AdventureFeature
 extends StaticBody3D
 
+const Flame = preload("res:/" + "/scripts/ritual_flame.gd")
+const Relics = preload("res:/" + "/scripts/relic_fittings.gd")
 const LakeFittings = preload("res:/" + "/scripts/lake_fittings.gd")
 
 const FireBridge = preload("res:/" + "/scripts/fire_bridge.gd")
@@ -8,6 +10,8 @@ const FireFittings = preload("res:/" + "/scripts/fire_fittings.gd")
 const WindFittings = preload("res:/" + "/scripts/wind_fittings.gd")
 const WindBridge = preload("res:/" + "/scripts/wind_bridge.gd")
 
+const Forge = preload("res:/" + "/scripts/inga_forge.gd")
+var smith: Forge
 var fire_bridge: FireBridge
 var world: Node
 var data: Dictionary = {}
@@ -28,6 +32,16 @@ func configure(owner_world: Node, definition: Dictionary) -> void:
 	var size: Vector3 = Vector3(0.65, 0.8, 0.65)
 	if kind in ["gate", "shortcut", "wind_gate", "arcane_gate", "dive_hatch"]:
 		size = Vector3(2.9, 2.7, 0.36)
+	elif kind in ["chest", "loot"]:
+		size = Vector3(1.22,1.0,0.86)
+	elif kind == "key":
+		size = Vector3(0.8,1.24,0.8)
+	elif kind == "merchant":
+		size = Vector3(1.12,2.05,1.12)
+	elif kind in ["checkpoint","lever","lift_down","lift_up","exit"]:
+		size = Vector3(0.86,1.44,0.86)
+	elif kind in ["secret_staff","secret_spear"]:
+		size = Vector3(1.2,1.75,0.65)
 	elif kind == "bridge":
 		size = Vector3(2.9, 1.8, 0.32)
 	elif kind == "dive_station":
@@ -51,19 +65,13 @@ func configure(owner_world: Node, definition: Dictionary) -> void:
 	var shape: BoxShape3D = BoxShape3D.new()
 	shape.size = size
 	collider.shape = shape
+	if kind == "merchant":
+		collider.position.y = 1.025-position.y
 	add_child(collider)
 	visual = MeshInstance3D.new()
 	var mesh: BoxMesh = BoxMesh.new()
 	mesh.size = size
 	visual.mesh = mesh
-	if kind == "warden_bell":
-		var bell := CylinderMesh.new()
-		bell.top_radius = 0.21
-		bell.bottom_radius = 0.49
-		bell.height = 0.85
-		bell.radial_segments = 12
-		bell.rings = 0
-		visual.mesh = bell
 	if kind == "return_bubble":
 		var bubble: SphereMesh = SphereMesh.new()
 		bubble.radius = 0.13
@@ -78,6 +86,22 @@ func configure(owner_world: Node, definition: Dictionary) -> void:
 	visual.material_override = material
 	visual.visibility_range_end = 38.0
 	add_child(visual)
+	if kind == "merchant":
+		smith = Forge.new()
+		smith.position.y = -position.y
+		smith.build()
+		add_child(smith)
+		visual.hide()
+	elif kind in Relics.TYPES:
+		visual.mesh = Relics.model(kind)
+		visual.material_override = null
+		visual.visibility_range_end = 0.0 if kind in ["gate","shortcut","arcane_gate"] else (85.0 if kind in ["key","witness_lock","lost_page"] else 50.0)
+		if kind == "key":
+			visual.position.y = 0.33
+			visual.scale = Vector3.ONE * 1.29
+	if kind == "checkpoint":
+		Flame.kindle(visual)
+	set_process(kind in ["key", "lost_page"])
 	if kind in ["dive_station", "lake_winch", "water_key"]:
 		visual.mesh = LakeFittings.model(kind)
 		visual.material_override = null
@@ -109,13 +133,18 @@ func configure(owner_world: Node, definition: Dictionary) -> void:
 	label.text = str(data.get("label", kind.replace("_", " ").capitalize()))
 	label.position.y = size.y * 0.5 + 0.2
 	label.font_size = 28
-	label.pixel_size = 0.0015
+	label.pixel_size = 0.0022
+	label.modulate = Color("fff1c4")
 	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	label.no_depth_test = false
-	label.visibility_range_begin = 2.5
-	label.visibility_range_end = 8.0
+	label.visibility_range_begin = 3.2
+	label.visibility_range_end = 10.5
 	add_child(label)
 	refresh()
+
+func _process(delta: float) -> void:
+	if visual.visible:
+		visual.rotate_y(delta * 1.14)
 
 func _within_reach(player: Node) -> bool:
 	var eye: Vector3 = player.global_position + Vector3.UP * 1.52
@@ -136,6 +165,8 @@ func refresh() -> void:
 	var kind: String = str(data["kind"])
 	var done: bool = _done()
 	var blocking: bool = kind in ["gate", "shortcut", "bridge", "wind_gate", "arcane_gate", "dive_hatch"]
+	if kind == "arcane_gate":
+		done = world.archive.lit or world.archive.bound
 	if kind == "dive_hatch":
 		done = false
 	if fire_bridge != null:
@@ -148,26 +179,41 @@ func refresh() -> void:
 		visual.visible = not done
 		label.visible = not done
 		collision_layer = 9 if not done else 0
-	elif kind in ["key", "water_key", "chest", "loot", "secret_staff", "secret_spear"]:
+	elif kind in ["secret_staff","secret_spear"]:
+		var open: bool = done and _state().seal_road_open(world.current_floor)
+		Flame.road(visual,kind,open)
+		visual.visible = not done or open
+		label.visible = visual.visible
+		label.text = "Arch to the entrance" if open else str(data.label)
+		label.position.y = 2.10 if open else 1.65
+		collision_layer = 8 if visual.visible else 0
+	elif kind in ["key", "water_key", "chest", "loot"]:
 		visual.visible = not done
 		label.visible = not done
 		collision_layer = 8 if not done else 0
 	else:
 		collision_layer = 9 if blocking else 8
+	if kind == "merchant":
+		smith.fetters.visible = not done
+		label.position.y = 2.27-position.y
+		label.text = "Inga’s Forge" if done else "Inga  •  Bound in iron"
+	if kind == "lost_page":
+		visual.visible = world.archive.lit and not done
+		collision_layer = 8 if visual.visible else 0
 	if kind == "bridge_lever":
 		visual.rotation.z = -0.62 if done else 0.0
 	visual.visible = visual.visible and kind != "dive_hatch"
-	label.visible = label.visible and kind not in ["dive_hatch", "dive_station", "return_bubble", "lake_winch", "water_key", "bridge_lever", "fire_winch", "fire_quiver", "gust_vane", "wind_winch"]
+	label.visible = label.visible and kind not in ["dive_hatch", "dive_station", "return_bubble", "lake_winch", "water_key", "bridge_lever", "fire_winch", "fire_quiver", "gust_vane", "wind_winch", "arcane_gate", "lost_page", "witness_lock", "crown"]
 
 func prompt() -> String:
 	var kind: String = str(data["kind"])
 	var state: Node = _state()
 	if state == null:
 		return ""
-	if _done() and kind in ["key", "water_key", "chest", "loot", "secret_staff", "secret_spear", "gate", "shortcut", "bridge", "wind_gate", "arcane_gate"]:
+	if _done() and kind in ["key", "water_key", "chest", "loot", "gate", "shortcut", "bridge", "wind_gate", "lost_page"]:
 		return ""
 	match kind:
-		"checkpoint": return "Rest: heal, refill arrows and charges, save checkpoint"
+		"checkpoint": return str(data.label) + "   •   Heal, train and save"
 		"lift_up", "lift_down", "exit": return str(data.get("label", "Use tower lift"))
 		"gate": return "Open key gate" if state.has_flag(world.current_floor, "key_collected") else "Find this floor's key"
 		"shortcut": return str(data.get("hint", "Return passage: find its far-side lever"))
@@ -194,13 +240,23 @@ func prompt() -> String:
 			return "Ride the amber return gust" if str(data["id"]).begins_with("gust_return_") else "Ride the blue gust to the next landing"
 		"wind_winch": return "The return bridge is down" if _done() else "Lower the bridge back to the east bank"
 		"wind_gate": return "Use Gale Mantle to still the wind" if state.has_item("gale_mantle") else "The Gale Mantle is required"
-		"arcane_gate": return "Reveal the true passage" if state.has_item("aether_sight") else "Aether Sight is required"
-		"secret_staff": return "Burn the sealed roots with a staff shot" if state.has_item("aether_sight") else "Ancient root ward: Aether Sight reveals its seal"
-		"secret_spear": return "Strike the grate mechanism with the spear" if state.has_item("aether_sight") else "Ancient grate ward: Aether Sight reveals its seal"
-		"merchant": return "Free the imprisoned smith" if not state.has_flag(world.current_floor, "merchant_free") else "Browse weapon and relic upgrades"
+		"arcane_gate": return "Part the stacks with Aether Sight" if state.has_item("aether_sight") else "Aether Sight is required"
+		"lost_page": return "Read the page the Magister tore out"
+		"witness_lock":
+			if _done():
+				return "The King's Road is bound"
+			return "Anchor the return bridge" if state.has_flag(4, "key_collected") else "Find the Witness Key on the silver path"
+		"crown": return "Return the Tower Heart" if state.has_item("tower_heart") else "The Magister still holds the Heart"
+		"secret_staff","secret_spear":
+			if _done():
+				return "Return to the entrance fire" if state.seal_road_open(world.current_floor) else ""
+			if kind == "secret_spear":
+				return "Strike the grate mechanism with the spear" if state.has_item("aether_sight") else "Ancient grate ward: Aether Sight reveals its seal"
+			return "Burn the sealed roots with a staff shot" if state.has_item("aether_sight") else "Ancient root ward: Aether Sight reveals its seal"
+		"merchant": return "Break Inga’s binding" if not state.has_flag(world.current_floor, "merchant_free") else "Visit Inga’s forge"
 		"water_key": return "Recover the submerged Tide Key"
-		"key": return "Take the floor key"
-		"chest": return "Open weapon chest"
+		"key": return "Take the " + str(data.label)
+		"chest": return "Claim the sword and buckler"
 		"loot": return "Collect supplies and Embers"
 	return ""
 
@@ -209,7 +265,10 @@ func interact(player: Node) -> void:
 	if state == null:
 		return
 	var kind: String = str(data["kind"])
-	if _done() and kind in ["key", "water_key", "chest", "loot", "secret_staff", "secret_spear"]:
+	if kind in ["secret_staff","secret_spear"] and _done():
+		world.take_seal_road(player,self)
+		return
+	if _done() and kind in ["key", "water_key", "chest", "loot"]:
 		return
 	match kind:
 		"warden_bell":
@@ -239,7 +298,8 @@ func interact(player: Node) -> void:
 				state.play_cue("pickup")
 				world.notify("Tide Key recovered. Ride the west-bank current to the sluice winch.")
 			else:
-				world.notify("Floor key recovered.")
+				state.play_cue("pickup")
+				world.notify("Witness Key claimed. Bind the road on the eastern bank." if world.current_floor == 4 else str(data.label) + " recovered.")
 		"gate":
 			if state.has_flag(world.current_floor, "key_collected"):
 				state.set_flag(world.current_floor, "gate_open")
@@ -291,7 +351,15 @@ func interact(player: Node) -> void:
 			if state.can_travel_to(target):
 				world.travel_requested.emit(target)
 			else:
-				world.notify("This lift is sealed. Defeat the guardian; the final lift also needs both hidden seals.")
+				if target == 4 and state.has_flag(3,"boss_defeated"):
+					if state.has_item("moon_seal"):
+						world.notify("The final lift needs the Sun Seal. Burn the roots on Earth with the staff.")
+					elif state.has_item("sun_seal"):
+						world.notify("The final lift needs the Moon Seal. Reach through the grate on Fire with the spear.")
+					else:
+						world.notify("Find the Sun Seal on Earth and the Moon Seal on Fire. The lower lift is by the shrine.")
+				else:
+					world.notify("The guardian of this floor still holds the lift.")
 		"gust_vane":
 			if not _within_reach(player) or not player.has_method("start_gust_ride"):
 				return
@@ -310,31 +378,67 @@ func interact(player: Node) -> void:
 			state.set_flag(3, "shortcut_open")
 			state.play_cue("bell")
 			world.notify("The bridge lowers. The dry return to the east bank is open.")
-		"wind_gate", "arcane_gate":
-			var item: String = "gale_mantle" if kind == "wind_gate" else "aether_sight"
+		"arcane_gate":
+			if not world.archive.lit and not world.archive.bound:
+				world.toggle_sight(player)
+		"lost_page":
+			if world.archive.lit and not _done() and _within_reach(player):
+				state.souls = mini(1000000000, state.souls + 120)
+				state.set_flag(4, "lost_page")
+				state.play_cue("pickup")
+				world.notify("The lost page  ·  ‘I promised the sea I would bring you home.’  +120 Embers")
+		"witness_lock":
+			if _done():
+				return
+			if not state.has_flag(4, "key_collected") or not state.has_flag(4, "arcane_open"):
+				world.notify("Walk the silver path and bring the Witness Key.")
+				return
+			if not _within_reach(player) or world.world_to_cell(player.global_position) != data.cell or not player.is_on_floor():
+				world.notify("Stand on the eastern bank to anchor the road.")
+				return
+			state.set_flag(4, "archive_bound")
+			state.play_cue("bell")
+			world.notify("The King's Road holds. Gold leads home, the north stair leads to the gate.")
+		"crown":
+			if _within_reach(player) and state.has_flag(4, "boss_defeated") and state.has_item("tower_heart"):
+				state.set_flag(4, "dawn")
+				world.ending_requested.emit()
+			else:
+				world.notify("Only the Tower Heart can break the glass.")
+		"wind_gate":
+			var item: String = "gale_mantle"
 			if state.has_item(item):
 				state.set_flag(world.current_floor, str(data["flag"]))
 			else:
 				world.notify("You need " + item.replace("_", " ").capitalize() + ".")
 		"chest":
-			for item in data.get("items", []):
-				state.acquire_item(str(item))
-			state.set_flag(world.current_floor, str(data["flag"]))
-			world.notify("Weapon chest opened.")
+			if state.has_method("claim_treasure"):
+				state.claim_treasure(str(data.flag), data.items, 16, 0, false, false)
+			else:
+				for item in data.items:
+					state.acquire_item(str(item))
+				state.set_flag(world.current_floor, str(data.flag))
+			world.notify("Sword and buckler  •  Train Strength to 6. Tap Q or LB as a bolt strikes to send it back.")
 		"loot":
-			state.souls += 20
-			if state.has_item("bow"):
-				state.add_ammo("bow", 8)
-			if state.has_item("staff"):
-				state.add_ammo("staff", 3)
-			state.set_flag(world.current_floor, str(data["flag"]))
-			state.set_flag(world.current_floor, "hidden_guardian_awake")
-			state.inventory_changed.emit()
-			world.notify("Recovered 20 Embers and supplies.")
+			if state.has_method("claim_treasure"):
+				state.claim_treasure(str(data.flag), [], 0, 20, true, true)
+			else:
+				state.souls = mini(1000000000, state.souls + 20)
+				if state.has_item("bow"):
+					state.add_ammo("bow", 8)
+				if state.has_item("staff"):
+					state.add_ammo("staff", 3)
+				state.set_flag(world.current_floor, str(data.flag))
+				state.set_flag(world.current_floor, "hidden_guardian_awake")
+			var caches: int = state.caches_found() if state.has_method("caches_found") else 1
+			if caches == 2 or caches == 5:
+				world.notify("Supplies and 20 Embers. An extra flask awaits at the next fire.")
+			else:
+				world.notify("20 Embers and supplies. Caches found  %d / 5" % caches)
 		"merchant":
 			if not state.has_flag(world.current_floor, "merchant_free"):
 				state.set_flag(world.current_floor, "merchant_free")
-				world.notify("The smith is free. Speak again to browse weapon and relic upgrades.")
+				world.notify("Inga is free. Trade here or visit her forge at any fire on this floor.")
 			elif not world.merchant_requested.get_connections().is_empty():
 				world.merchant_requested.emit()
 			else:
@@ -342,7 +446,14 @@ func interact(player: Node) -> void:
 				world.notify("Tool improved." if upgraded else "More Embers are needed, or this tool is fully improved.")
 		"secret_staff", "secret_spear":
 			world.notify(prompt())
-	world.refresh_features()
+
+func _release_seal(state: Node, item: String) -> void:
+	if state.has_method("claim_treasure"):
+		state.claim_treasure(str(data.flag), [item], 0, 0, false, true)
+	else:
+		state.acquire_item(item)
+		state.set_flag(world.current_floor, str(data.flag))
+		state.set_flag(world.current_floor, "hidden_guardian_awake")
 
 func hit_weapon(weapon_id: String) -> void:
 	var state: Node = _state()
@@ -355,13 +466,8 @@ func hit_weapon(weapon_id: String) -> void:
 		state.set_flag(2, "bridge_lowered")
 		world.notify("The chain gives way. Cross to the north bank and turn the return winch.")
 	elif kind == "secret_staff" and weapon_id == "staff" and state.has_item("staff") and state.has_item("aether_sight") and not _done():
-		state.acquire_item("sun_seal")
-		state.set_flag(world.current_floor, str(data["flag"]))
-		state.set_flag(world.current_floor, "hidden_guardian_awake")
-		world.notify("The roots burn away. Sun Seal recovered.")
+		_release_seal(state, "sun_seal")
+		world.notify("Sun Seal recovered.")
 	elif kind == "secret_spear" and weapon_id == "spear" and state.has_item("spear") and state.has_item("aether_sight") and not _done():
-		state.acquire_item("moon_seal")
-		state.set_flag(world.current_floor, str(data["flag"]))
-		state.set_flag(world.current_floor, "hidden_guardian_awake")
-		world.notify("The long grate mechanism yields the Moon Seal.")
-	world.refresh_features()
+		_release_seal(state, "moon_seal")
+		world.notify("Moon Seal recovered.")

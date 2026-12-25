@@ -2,6 +2,9 @@ class_name AdventureEnemy
 extends CharacterBody3D
 
 signal defeated(enemy)
+static var _footprint: PlaneMesh
+const AnimatedFoe = preload("res:/" + "/scripts/animated_foe.gd")
+var animation: AnimatedFoe
 enum Phase { SLEEP, CHASE, WINDUP, ACTIVE, RECOVERY, STAGGER, DEAD }
 
 var director: Node
@@ -43,7 +46,7 @@ func configure(owner_director: Node, data: Dictionary, stage: int = 0) -> void:
 func _ready() -> void:
 	add_to_group("adventure_enemy")
 	collision_layer = 2
-	collision_mask = 3 if director.earth_trial_active() else 1
+	collision_mask = 3 if director.uses_squads() else 1
 	_shape = CollisionShape3D.new()
 	var capsule = CapsuleShape3D.new()
 	capsule.radius = 0.8 if is_boss else float(profile.get("radius", 0.38))
@@ -53,8 +56,26 @@ func _ready() -> void:
 	add_child(_shape)
 	_visual = Node3D.new()
 	add_child(_visual)
-	build_visuals()
+	animation = AnimatedFoe.new()
+	if animation.fit(self):
+		_visual.add_child(animation)
+	else:
+		animation.free()
+		animation = null
+		build_visuals()
 	_build_cue()
+	_ground_contact()
+	if bool(profile.get("keeper",false)):
+		var mantle := Label3D.new()
+		mantle.text = str(profile.name)
+		mantle.position.y = 2.54
+		mantle.font_size = 32
+		mantle.pixel_size = 0.0045
+		mantle.modulate = Color("ffda7c") if floor_index == 0 else Color("c6edff")
+		mantle.billboard = BaseMaterial3D.BILLBOARD_ENABLED
+		mantle.visibility_range_begin = 5.0
+		mantle.visibility_range_end = 17.0
+		add_child(mantle)
 	set_revealed(not bool(profile.get("hidden", false)))
 	set_awake(false)
 
@@ -188,6 +209,22 @@ func add_mesh(mesh: Mesh, position_value: Vector3, color: Color) -> MeshInstance
 	_visual.add_child(instance)
 	return instance
 
+func _ground_contact() -> void:
+	if _footprint == null:
+		var shading := ShaderMaterial.new()
+		shading.shader = preload("res:/" + "/assets/foot_shadow.gdshader")
+		_footprint = PlaneMesh.new()
+		_footprint.material = shading
+	var foot := MeshInstance3D.new()
+	foot.name = "Contact"
+	foot.mesh = _footprint
+	foot.position.y = 0.024
+	var span := 1.85 if is_boss else clampf(float(profile.get("height",1.8))*0.405,0.47,1.0)
+	foot.scale = Vector3(span,1,span)
+	foot.visibility_range_end = 28.0
+	foot.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(foot)
+
 func _build_cue() -> void:
 	_cue = MeshInstance3D.new()
 	var ring = CylinderMesh.new()
@@ -218,12 +255,16 @@ func set_awake(value: bool) -> void:
 		return
 	if phase == Phase.DEAD:
 		return
+	if awake == value and is_physics_processing() == value and (value or phase == Phase.SLEEP):
+		return
 	awake = value
 	set_physics_process(value)
 	if value and phase == Phase.SLEEP:
 		phase = Phase.CHASE
 	elif not value:
 		phase = Phase.SLEEP
+		if animation != null:
+			animation.pose(0, 0.0, 0.0)
 		velocity = Vector3.ZERO
 		if _cue:
 			_cue.visible = false
@@ -252,7 +293,9 @@ func think(_delta: float) -> void:
 	var player_position: Vector3 = director.player.global_position
 	var distance: float = global_position.distance_to(player_position)
 	var attack_range: float = float(profile.get("range", 2.1))
-	if director.earth_trial_active():
+	if is_boss and floor_index in [0,3]:
+		attack_range = 7.95 if floor_index == 0 else 7.6
+	if director.uses_squads():
 		if _navigation_revision != director._flow_build_count:
 			_navigation_revision = director._flow_build_count
 			_waypoint = Vector3.ZERO
@@ -266,7 +309,7 @@ func think(_delta: float) -> void:
 				return
 	if distance <= attack_range and _cooldown <= 0.0 and director.has_cover_clear(global_position, player_position):
 		begin_attack(choose_attack())
-	elif _waypoint == Vector3.ZERO or global_position.distance_to(_waypoint) < 0.26:
+	elif _waypoint == Vector3.ZERO or global_position.distance_to(_waypoint) < 0.26 or (director.uses_squads() and distance < 12.8):
 		_waypoint = director.navigation_target(global_position, self)
 
 func choose_attack() -> Dictionary:
@@ -303,7 +346,10 @@ func begin_attack(attack: Dictionary) -> void:
 func _physics_process(delta: float) -> void:
 	if phase == Phase.DEAD:
 		_timer -= delta
-		_visual.scale = _visual.scale.lerp(Vector3.ONE * 0.05, delta * 4.0)
+		if animation != null:
+			animation.pose(5, delta, _timer)
+		else:
+			_visual.scale = _visual.scale.lerp(Vector3.ONE * 0.05, delta * 4.0)
 		if _timer <= 0.0:
 			queue_free()
 		return
@@ -334,12 +380,20 @@ func _physics_process(delta: float) -> void:
 			if _timer <= 0.0:
 				phase = Phase.CHASE
 				_visual.rotation.x = 0.0
-	if director.earth_trial_active() and not director.is_position_protected(global_position) and director.is_position_protected(global_position + velocity * delta):
+	if director.uses_squads() and (velocity.x != 0.0 or velocity.z != 0.0) and not director.can_advance(global_position, velocity * delta):
 		velocity.x = 0.0
 		velocity.z = 0.0
 		if phase == Phase.ACTIVE:
 			_timer = 0.0
 	move_and_slide()
+	if animation != null:
+		var row := 0
+		match phase:
+			Phase.CHASE: row = 1 if velocity.length_squared() > 0.15 else 0
+			Phase.WINDUP: row = 2
+			Phase.ACTIVE: row = 3
+			Phase.STAGGER: row = 4
+		animation.pose(row, delta, _timer)
 
 func _move_to_waypoint() -> void:
 	if _waypoint == Vector3.ZERO:
@@ -349,7 +403,7 @@ func _move_to_waypoint() -> void:
 	if offset.length() <= 0.16 and separation.length_squared() < 0.01:
 		return
 	var heading: Vector3 = offset.normalized()
-	if director.earth_trial_active():
+	if director.uses_squads():
 		heading = (heading + separation).normalized()
 	var move_speed: float = float(profile.get("speed", 2.3))
 	velocity.x = heading.x * move_speed
@@ -372,14 +426,21 @@ func _activate_attack() -> void:
 		_bursts_left = 5
 		_burst_timer = 0.0
 	elif pattern == "blink":
-		var destination: Vector3 = director.retreat_target(global_position)
-		if director.has_cover_clear(global_position, destination):
+		var destination: Vector3 = _attack.landing if _attack.has("landing") else director.retreat_target(global_position)
+		if _blink_clear(destination) and director.can_advance(global_position,destination-global_position):
 			global_position = destination
 		_timer = 0.12
 	elif pattern == "slam":
 		_try_hit_player(false)
 	elif pattern not in ["charge", "dive"]:
 		_try_hit_player(true)
+
+func _blink_clear(point: Vector3) -> bool:
+	if not director.has_cover_clear(global_position,point):
+		return false
+	var start := global_transform
+	start.origin.y += 0.035
+	return not test_move(start,point-global_position)
 
 func _process_active(delta: float) -> void:
 	var pattern: String = str(_attack.get("pattern", "melee"))
@@ -421,6 +482,9 @@ func _finish_attack() -> void:
 	_bursts_left = 0
 
 func take_damage(amount: float, stagger: float = 0.0, source_position: Vector3 = Vector3.ZERO) -> void:
+	# Judge a flying shot by where the hero fired it, even after taking cover.
+	if director.uses_squads() and director.is_position_protected(source_position):
+		return
 	if not _revealed or phase == Phase.DEAD or amount <= 0.0:
 		return
 	var actual_damage: float = amount
@@ -429,6 +493,10 @@ func take_damage(amount: float, stagger: float = 0.0, source_position: Vector3 =
 		incoming.y = 0.0
 		if incoming.length() > 0.1 and incoming.normalized().dot(_aim) > 0.35:
 			actual_damage *= 0.55
+	if director.has_signal("hit_confirmed"):
+		director.hit_confirmed.emit()
+	if animation != null:
+		animation.flinch()
 	hp = maxf(0.0, hp - actual_damage)
 	_posture += actual_damage
 	if hp <= 0.0:
@@ -439,7 +507,7 @@ func take_damage(amount: float, stagger: float = 0.0, source_position: Vector3 =
 		_timer = clampf(stagger * (1.6 if is_boss else 1.0), 0.2, 1.2)
 		_posture = 0.0
 		_cue.visible = false
-	if director.earth_trial_active():
+	if director.uses_squads():
 		director.alert_from_damage(self)
 	else:
 		set_awake(true)

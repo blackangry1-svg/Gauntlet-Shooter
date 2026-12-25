@@ -69,6 +69,12 @@ func _defeat_guardian(index: int) -> void:
 	var guardian: Node = director.boss
 	_check("actual stage guardian exists", is_instance_valid(guardian))
 	if is_instance_valid(guardian):
+		var entry: Vector3 = world.cell_to_world(Vector2i(1,1))
+		var previous: float = guardian.hp
+		guardian.take_damage(100000.0, 1.0, entry)
+		_check("a shot launched from sanctuary cannot farm a guardian", guardian.hp == previous)
+		actor.global_position = guardian.global_position + Vector3(0, 0.05, 1.8)
+		_check("the guardian court is hostile", not director.is_player_protected())
 		guardian.take_damage(100000.0, 1.0, actor.global_position)
 	_check("guardian death callback commits persistent victory", state.has_flag(index, "boss_defeated"))
 	await physics_frame
@@ -168,9 +174,19 @@ func _test_main_transitions() -> void:
 	game.hud._update_map()
 	_check("sight tier three reveals radius five at same player cell", sight_third and game.hud.map_reveal_radius() == 5 and game.hud.last_cell == stable_map_cell and game.hud.discoveries[shared.current_floor].has(stable_map_cell + Vector2i(5, 0)))
 	var transition_path: String = shared.save_path
+	_check("save marker stays out of normal play", not game.hud.save_alert.visible)
 	shared.save_path = ""
+	shared.auto_save_enabled = true
+	shared._changed(false)
+	shared.auto_save_enabled = false
+	game.hud.show_message("Treasure found")
+	game.hud.notice_time = 0.0
+	_check("a reward cannot hide an autosave failure", game.hud.save_alert.visible and game.hud.save_status.text.begins_with("Save failed.") and game.hud.save_alert.text.contains("UNSAVED"))
+	game.hud._save_and_quit()
+	_check("failed save and quit stays in play with a warning", not game.hud._quit_pending and game.hud.save_alert.visible)
 	_check("real HUD exposes failed save and leaves journey open", not game.hud._save_journey() and game.hud.save_status.text.begins_with("Save failed.") and game.is_inside_tree())
 	shared.save_path = transition_path
+	_check("a successful retry clears the warning", game.hud._save_journey() and not game.hud.save_alert.visible and shared.save_warning.is_empty() and game.hud.save_status.text == "Journey saved.")
 	shared.change_floor(1)
 	await physics_frame
 	await physics_frame

@@ -29,10 +29,13 @@ func _run() -> void:
 		push_error("Capture requires an isolated adventure save")
 		quit(1)
 		return
+	var capture_archive := "--aether-capture" in OS.get_cmdline_user_args()
 	var capture_wind: bool = "--wind-chasm-capture" in OS.get_cmdline_user_args()
 	var capture_fire: bool = "--fire-lake-capture" in OS.get_cmdline_user_args()
 	var capture_lake: bool = "--water-lake-capture" in OS.get_cmdline_user_args()
-	if capture_wind or capture_fire or capture_lake:
+	if capture_archive:
+		state._begin_elemental_trial(4)
+	elif capture_wind or capture_fire or capture_lake:
 		state._begin_elemental_trial(3 if capture_wind else (2 if capture_fire else 1))
 	else:
 		state.new_game()
@@ -43,11 +46,13 @@ func _run() -> void:
 	await physics_frame
 	await physics_frame
 	if low_power:
-		game.hud._cycle_quality()
-		game.hud._cycle_quality()
-		check(Engine.max_fps == 45 and is_equal_approx(root.scaling_3d_scale, 0.6), "low power applies45FPS and60percent rendering")
+		check(game.hud.quality_index == 0 and Engine.max_fps == 45 and is_equal_approx(root.scaling_3d_scale, 0.6), "launcher selects 45 FPS and 60 percent rendering")
 	Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 	check(game.player.state == state, "single hero shares adventure state")
+	if capture_archive:
+		await _capture_archive()
+		_write_report(false)
+		return
 	if capture_wind or capture_fire or capture_lake:
 		if capture_wind:
 			await _capture_wind_chasm()
@@ -59,6 +64,16 @@ func _run() -> void:
 		return
 	check(not state.has_item("bow") and state.has_item("driftwood"), "shore starts with driftwood only")
 	await _capture("00_shore")
+	if "--coast" in OS.get_cmdline_user_args():
+		var start: Vector3 = game.player.global_position
+		_aim_from(start, start + Vector3(9, 1, -8))
+		await _capture("01_saltwatch")
+		_aim_from(start + Vector3(7.0, 0, 0), start + Vector3(17, 1, 1))
+		await _capture("02_flotsam")
+		_aim_from(start + Vector3(18, 0, 1), start + Vector3(18, 1, 25))
+		await _capture("03_dunes")
+		_write_report(false)
+		return
 	if trial_mode:
 		game.player.camera.rotation.x = 0.55
 		await physics_frame
@@ -75,10 +90,15 @@ func _run() -> void:
 		state.acquire_item(item)
 	state.add_ammo("bow", 30)
 	state.add_ammo("staff", 12)
-	for index: int in range(1 if low_power or trial_mode else 5):
-		state.current_floor = index
+	for index: int in range(1 if trial_mode or (low_power and "--five" not in OS.get_cmdline_user_args()) else 5):
+		if index > 0:
+			state.defeat_boss(index - 1)
+			check(state.change_floor(index), "guardian admits the render party to floor %d" % (index + 1))
+			await game.world.floor_built
+		else:
+			game.world.load_floor(index)
 		state.set_flag(index, "hidden_guardian_awake", true)
-		game.world.load_floor(index)
+		check(state.save_game(), "render checkpoint is a valid campaign save on floor %d" % (index + 1))
 		await process_frame
 		await physics_frame
 		await physics_frame
@@ -86,6 +106,9 @@ func _run() -> void:
 		game.hud.refresh_floor()
 		check(game.world.get_map_data().grid.size() == 31, "floor%d contains31-row maze" % index)
 		check(game.director.active_enemy_count() <= (game.director.earth_awake_budget if index == 0 else 8), "floor%d bounded actor count" % index)
+		if "--courts" in OS.get_cmdline_user_args():
+			await _capture_court(index)
+			continue
 		if index == 0:
 			var squad_position: Vector3 = spec_squad_position()
 			var squad_cell: Vector2i = game.world.world_to_cell(squad_position)
@@ -153,12 +176,15 @@ func _run() -> void:
 		await create_timer(0.1).timeout
 		game.player.hp = game.player.max_hp
 		await _capture("%02d_boss" % (index + 1))
-		if index == 0:
-			state.set_flag(0, "gate_open")
-			state.set_flag(0, "shortcut_open")
-			await physics_frame
-			await physics_frame
+		# Expose the connected population to the scheduler, even in the boss-sector sample.
+		state.set_flag(index, "gate_open")
+		state.set_flag(index, "shortcut_open")
+		await physics_frame
+		await physics_frame
 		await _sample(index)
+	if "--courts" in OS.get_cmdline_user_args():
+		_write_report(false)
+		return
 	if trial_mode:
 		state.award_combat_reward(0, 500)
 		game.player.global_position = game.world.get_feature("checkpoint").global_position + Vector3(0, 0.08, 0)
@@ -180,7 +206,7 @@ func _run() -> void:
 
 func _write_report(trial_mode: bool) -> void:
 	var file := FileAccess.open(output_dir.path_join("render_performance.json"), FileAccess.WRITE)
-	file.store_string(JSON.stringify({"schema": 1, "render_driver": ProjectSettings.get_setting("rendering/renderer/rendering_method"), "render_scale": root.scaling_3d_scale, "frame_cap": Engine.max_fps, "low_power": low_power, "earth_width_trial": trial_mode, "wind_chasm_capture": "--wind-chasm-capture" in OS.get_cmdline_user_args(), "fire_lake_capture": "--fire-lake-capture" in OS.get_cmdline_user_args(), "water_lake_capture": "--water-lake-capture" in OS.get_cmdline_user_args(), "gpu": RenderingServer.get_video_adapter_name(), "processor": OS.get_processor_name(), "sky_background_mode": game.environment.background_mode, "sky_material": str(game.environment.sky.sky_material.get_class()), "window": str(root.size), "failures": failures, "floors": reports, "note": "Scripted local rendering and bounded combat sample; physical user input not certified."}, "\t"))
+	file.store_string(JSON.stringify({"schema": 1, "render_driver": ProjectSettings.get_setting("rendering/renderer/rendering_method"), "render_scale": root.scaling_3d_scale, "frame_cap": Engine.max_fps, "low_power": low_power, "earth_width_trial": trial_mode, "archive_capture": "--aether-capture" in OS.get_cmdline_user_args(), "wind_chasm_capture": "--wind-chasm-capture" in OS.get_cmdline_user_args(), "fire_lake_capture": "--fire-lake-capture" in OS.get_cmdline_user_args(), "water_lake_capture": "--water-lake-capture" in OS.get_cmdline_user_args(), "gpu": RenderingServer.get_video_adapter_name(), "processor": OS.get_processor_name(), "sky_background_mode": game.environment.background_mode, "sky_material": str(game.environment.sky.sky_material.get_class()), "window": str(root.size), "failures": failures, "floors": reports, "note": "Scripted local rendering and bounded combat sample; physical user input not certified."}, "\t"))
 	file.close()
 	print("RENDER_REPORT " + output_dir.path_join("render_performance.json"))
 	quit(0 if failures == 0 else 1)
@@ -190,7 +216,7 @@ func _capture(id: String) -> void:
 	RenderingServer.force_draw()
 	var pixels: Image = root.get_texture().get_image()
 	check(not pixels.is_empty(), "render image " + id)
-	pixels.save_png(output_dir.path_join(id + ".png"))
+	check(pixels.save_png(output_dir.path_join(id + ".png")) == OK, "write image " + id)
 
 func _sample(index: int) -> void:
 	game.director.stress_awake = true
@@ -228,7 +254,14 @@ func _sample(index: int) -> void:
 	process_samples.sort()
 	physics_samples.sort()
 	var result: Dictionary = {"floor": index, "frame_ms_median": samples[samples.size()/2], "frame_ms_p95": samples[int(samples.size()*0.95)], "process_ms_p95": process_samples[int(process_samples.size()*0.95)], "physics_ms_p95": physics_samples[int(physics_samples.size()*0.95)], "max_draw_calls": max_draws, "max_nodes": max_nodes, "max_projectiles": max_shots, "max_hostile_projectiles": max_hostile, "max_regular_active": max_regular, "active_actors": game.director.active_enemy_count()}
+	result["frame_ms_p99"] = samples[int(samples.size()*0.99)]
+	result["frame_ms_max"] = samples[-1]
+	result["slow_frames_33ms"] = samples.filter(func(value: float) -> bool: return value > 33.34).size()
+	result["sample_frames"] = samples.size()
 	result["scripted_projectile_load"] = projectile_stress
+	check(max_regular <= game.director.regular_limit() and max_hostile <= 12 and max_shots <= 24,"combat budgets hold")
+	if projectile_stress:
+		check(max_hostile == 12,"stress reaches twelve hostile shots")
 	result["simulation"] = game.director.performance_counts()
 	game.director.stress_awake = false
 	reports.append(result)
@@ -269,6 +302,248 @@ func _aim_at(target: Vector3) -> void:
 	var direction: Vector3 = (target - game.player.camera.global_position).normalized()
 	game.player.rotation.y = atan2(-direction.x, -direction.z)
 	game.player.camera.rotation.x = asin(clampf(direction.y, -1.0, 1.0))
+
+func _capture_archive() -> void:
+	var world: Node = game.world
+	var hero: CharacterBody3D = game.player
+	var west: Vector3 = world.cell_to_world(world.Archive.WEST)
+	var east: Vector3 = world.cell_to_world(world.Archive.EAST)
+	var eye := west + Vector3(1.2, 0.06, 0.1)
+	check(world.current_floor == 4 and world.cell_size == 9.0, "trial loads wide Aether")
+	await _capture("10_veil")
+	game.hud.notice_time = 0
+	_aim_from(eye, Vector3(44, 4, 72))
+	await physics_frame
+	await _capture("11_hall")
+	world.toggle_sight(hero)
+	game.hud.notice_time = 0
+	await physics_frame
+	await _capture("12_revealed")
+	_aim_from(west+Vector3(-2.94,0.08,-1.36), Vector3(36,7.3,70))
+	await create_timer(0.17).timeout
+	await _capture("12_constellation")
+	_aim_from(Vector3(17.3,0.08,54), Vector3(22,0.4,83))
+	await physics_frame
+	await _capture("13_silver")
+	var key: Node = world.get_feature("floor_key")
+	_aim_from(key.global_position + Vector3(-3, -0.48, 0), key.global_position)
+	await physics_frame
+	await _capture("14_key")
+	hero.interact()
+	check(state.has_flag(4, "key_collected"), "take key through the camera ray")
+	var lock: Node = world.get_feature("witness_lock")
+	_aim_from(east + Vector3(-0.8, 0.02, 0.08), lock.global_position)
+	await physics_frame
+	await physics_frame
+	await physics_frame
+	hero.interact()
+	check(state.has_flag(4, "archive_bound"), "east bank binds the road")
+	world.toggle_sight(hero)
+	game.hud.notice_time = 0
+	_aim_from(east + Vector3(-1.0, 0.08, -0.8), west + Vector3(0, -3, 0))
+	await physics_frame
+	await create_timer(0.13).timeout
+	await _capture("15_causeway")
+	if "--journey" in OS.get_cmdline_user_args():
+		await _capture_journey()
+		return
+	if "--echo" in OS.get_cmdline_user_args():
+		await _capture_echo()
+		return
+	if "--poses" in OS.get_cmdline_user_args():
+		await _capture_poses()
+		return
+	if "--views-only" in OS.get_cmdline_user_args():
+		return
+	world.toggle_sight(hero)
+	state.set_flag(4, "gate_open")
+	state.set_flag(4, "shortcut_open")
+	_aim_from(eye, Vector3(44, 4, 72))
+	await _sample(4)
+	reports[-1]["scene"] = "illuminated crossing"
+	# The all-awake load deliberately pulls the guardian out of its court.
+	# Restore the fight start so the second sample measures the visible guardian.
+	var target: Vector3 = world.active_spec.boss_spawn
+	var guardian: CharacterBody3D = game.director.boss
+	guardian.clear_hostile_intent()
+	guardian.global_position = target
+	guardian.velocity = Vector3.ZERO
+	state.restock_at_checkpoint()
+	game.hud.notice_time = 0
+	_aim_from(target + Vector3(9, 0.08, 0), target + Vector3.UP * 2.2)
+	await create_timer(0.26).timeout
+	check(guardian.visible and game.hud.boss_health.visible and guardian.awake, "measured Magister is in view and active")
+	await _capture("16_magister")
+	await _sample(4)
+	reports[-1]["scene"] = "magister"
+
+func _capture_echo() -> void:
+	var boss: CharacterBody3D = game.director.boss
+	var origin := boss.global_position
+	game.director.set_physics_process(false)
+	state.set_flag(4,"gate_open")
+	state.set_flag(4,"shortcut_open")
+	_aim_from(origin+Vector3(6.75,0.05,0),origin+Vector3.UP*1.25)
+	await physics_frame
+	await physics_frame
+	boss.set_awake(true)
+	boss.hp = boss.max_hp * 0.41
+	boss._attack_index = 2
+	boss.begin_attack(boss.choose_attack())
+	var landing: Vector3 = boss._attack.get("landing",origin)
+	check(landing.distance_to(origin)>6.0 and not boss._echo.is_visible_in_tree(), "hidden glass step has a clear lane")
+	_aim_at(origin.lerp(landing,0.45)+Vector3.UP*1.3)
+	game.hud._boss_status(boss.profile.name,boss.hp,boss.max_hp)
+	game.hud.notice_time = 0.0
+	game.hud.timer = 0.0
+	await create_timer(0.17).timeout
+	await _capture("17_glass")
+	game.world.toggle_sight(game.player)
+	game.hud.notice_time = 0.0
+	await physics_frame
+	await physics_frame
+	await physics_frame
+	check(boss._echo.is_visible_in_tree(),"echo visible to Sight")
+	await _capture("18_echo")
+	await create_timer(0.93).timeout
+	check(boss.global_position.distance_to(landing)<0.25,"blink lands on the visible mark")
+	await _capture("19_landing")
+
+func _capture_court(index: int) -> void:
+	var room: Rect2i = game.world.active_spec.court
+	var middle: Vector3 = game.world.cell_to_world(room.position + Vector2i(2,2))
+	var boss: CharacterBody3D = game.director.boss
+	var feet: Vector3 = boss.global_position
+	var toward: Vector3 = middle - feet
+	toward.y = 0.0
+	toward = toward.normalized() if toward.length_squared() > 0.01 else Vector3.BACK
+	if index == 1:
+		toward = Vector3.FORWARD
+	if index == 2:
+		toward = Vector3.RIGHT
+	game.director.set_physics_process(false)
+	for child in game.director.get_children():
+		if child is CharacterBody3D:
+			child.set_physics_process(false)
+	game.hud.notice_time = 0.0
+	state.equip_weapon(["sword","bow","staff","spear","staff"][index])
+	_aim_from(feet+toward*11.5,feet+Vector3.UP*4.10)
+	await create_timer(0.21).timeout
+	await _capture("court_"+str(index))
+	_aim_from(feet+toward*7.48,feet+Vector3.UP*0.98)
+	await physics_frame
+	check(game.director.has_cover_clear(game.player.global_position,feet),"open court view")
+	boss.set_awake(true)
+	boss.begin_attack(boss.choose_attack())
+	game.hud._boss_status(boss.profile.name,boss.hp,boss.max_hp)
+	await create_timer(0.35).timeout
+	await _capture("tell_"+str(index))
+	boss.set_physics_process(false)
+	game.director.set_physics_process(true)
+
+func _capture_journey() -> void:
+	var world: Node = game.world
+	var hud: CanvasLayer = game.hud
+	var hero: CharacterBody3D = game.player
+	var feature: Node3D = world.get_feature("witness_lock")
+	_aim_from(feature.global_position+Vector3(-2.6,-0.88,1.0),feature.global_position)
+	hud.compass.enabled = true
+	hud.timer = 0.0
+	await create_timer(0.2).timeout
+	await _capture("30_lock")
+	state.set_flag(4,"gate_open")
+	state.set_flag(4,"shortcut_open")
+	hud.show_merchant()
+	await _capture("31_smith")
+	hud._close_shop()
+	hud.show_refuge()
+	await _capture("32_refuge")
+	hud._close_refuge()
+	hud._toggle_pause()
+	await _capture("33_pause")
+	hud._toggle_pause()
+	hud.journal.visible = true
+	paused = true
+	hud.timer = 0.0
+	await process_frame
+	await _capture("34_map")
+	hud.journal.visible = false
+	paused = false
+	var boss: CharacterBody3D = game.director.boss
+	_aim_from(boss.global_position + Vector3(7,0.04,0),boss.global_position + Vector3.UP * 1.98)
+	hud.notice_time = 0.0
+	await create_timer(0.31).timeout
+	await _capture("35_throne")
+	boss.take_damage(boss.max_hp)
+	await create_timer(0.25).timeout
+	var crown: Node3D = world.get_feature("crown")
+	_aim_from(crown.global_position + Vector3(2.5,-1.02,0.5),crown.global_position)
+	await physics_frame
+	hero.interact()
+	check(hud.end_screen.visible and paused,"first dawn panel")
+	await _capture("36_dawn")
+	hud._close_end()
+	state.set_flag(4,"lost_page")
+	hero.interact()
+	check(hud.end_screen.visible and paused and hud.ending.text.contains("promise"),"second dawn panel")
+	await _capture("37_memory")
+	hud._return_home()
+	await world.floor_built
+	check(world.current_floor == 0 and state.has_item("tower_heart"),"shore retains the Heart")
+	hud.notice_time = 0
+	await create_timer(0.24).timeout
+	await _capture("38_shore")
+	for id in ["weapon_chest","key_gate","return_lever","merchant","sun_roots"]:
+		var obj: Node3D = world.get_feature(id)
+		var here: Vector3 = world.cell_to_world(obj.data.cell)
+		var direction := Vector3.LEFT if absf(obj.rotation.y) > 1.0 else Vector3.BACK
+		_aim_from(here+Vector3.UP*0.02+direction*3.16,obj.global_position)
+		await create_timer(0.13).timeout
+		await _capture("39_"+id)
+
+func _capture_poses() -> void:
+	var foe: CharacterBody3D = game.director.boss
+	var hero: CharacterBody3D = game.player
+	game.director.set_physics_process(false)
+	foe.set_awake(true)
+	foe.set_physics_process(false)
+	foe.visible = true
+	_aim_from(foe.global_position + Vector3(6.8,0.04,0),foe.global_position + Vector3.UP * 2.0)
+	check(state.equip_weapon("sword"),"blade equipped")
+	check(foe.animation != null and hero.hands.has_weapon and hero.hands.has_shield,"first art slice is present")
+	game.hud.notice_time = 0.0
+	await create_timer(0.36).timeout
+	await _capture("20_ready")
+	var original_hp: float = foe.hp
+	var full_hp: float = hero.hp
+	check(game.director.fire_projectile(foe,Vector3.RIGHT,20.0,9.0,Color("ff8657")),"incoming bolt")
+	for frame in 29:
+		await physics_frame
+	Input.action_press("adventure_guard")
+	for frame in 4:
+		await physics_frame
+	await _capture("21_raised")
+	for frame in 18:
+		await physics_frame
+		if game.hud.trim._counter > 0.0:
+			break
+	check(hero.hands.shield.frame == 2 and game.hud.trim._counter > 0.0 and hero.hp == full_hp,"returned with buckler")
+	await _capture("22_parry")
+	Input.action_release("adventure_guard")
+	await create_timer(0.46).timeout
+	check(foe.hp == original_hp-40.0,"reflected bolt finds the caster")
+	hero.take_damage(2.0,hero.global_position+hero.global_basis.x*4.0)
+	await create_timer(0.14).timeout
+	await _capture("22_side")
+	foe.set_physics_process(true)
+	hero.attempt_attack(true)
+	await create_timer(0.15).timeout
+	await _capture("23_windup")
+	await create_timer(0.22).timeout
+	await _capture("24_impact")
+	foe.take_damage(foe.max_hp)
+	await create_timer(0.62).timeout
+	await _capture("25_fall")
 
 func _capture_water_lake() -> void:
 	check(state.current_floor == 1 and state.has_item("tide_charm"), "Water trial reaches the lake floor with its Earth reward")

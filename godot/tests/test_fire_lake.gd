@@ -110,6 +110,13 @@ func _lake_fall() -> void:
 	await physics_frame
 	_check(hero.hp < hp_at_bank and hero.hp > 0.0, "walking off the bank deals survivable lava damage")
 	_check(world.world_to_cell(hero.global_position) == SOUTH and hero.global_position.y >= -0.05, "lava recovery returns to the firing bank")
+	var health: float = hero.hp
+	hero.global_position = world.cell_to_world(CENTER)+Vector3.DOWN*1.66
+	hero.velocity = Vector3.DOWN*9.0
+	for i in 9:
+		await physics_frame
+	_check(world.world_to_cell(hero.global_position) == SOUTH and hero.global_position.y >= -0.05, "a second contact returns before the next burn tick")
+	_check(hero.hp == health and world._burn_cooldown > 0.0, "rescue cannot stack burn damage")
 	_check(not state.has_flag(2, "bridge_lowered") and not state.has_flag(2, "shortcut_open"), "lava cannot carry the hero to the far mechanism")
 
 func _walk_bridge(a: Vector2i, b: Vector2i) -> void:

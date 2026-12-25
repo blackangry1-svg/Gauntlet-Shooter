@@ -68,6 +68,7 @@ func _run() -> void:
 	_test_inventory_and_upgrades()
 	_test_progression_and_ammunition()
 	_test_snapshot_and_saves()
+	_test_temporary_readback()
 	await _test_player_combat()
 	print("ADVENTURE CONTRACT RESULTS: " + str(passed) + " passed; " + str(failed) + " failed")
 	quit(0 if failed == 0 else 1)
@@ -212,6 +213,39 @@ func _test_snapshot_and_saves() -> void:
 	var prior: Dictionary = boss_state._decode_save(boss_state.save_path + ".bak")
 	_check("boss milestone saves all rewards atomically", boss_state.has_item("tide_charm") and not bool(prior["floors"][0].get("boss_defeated", false)) and not bool(prior["items"].get("bow", false)))
 	boss_state.free()
+
+func _test_temporary_readback() -> void:
+	var state: Node = _new_state()
+	var path: String = save_test_path.get_base_dir().path_join("readback-%d-%d" % [OS.get_process_id(), Time.get_ticks_usec()]).path_join("nested/slot.json")
+	state.save_path = path
+	_check("a new slot creates missing parent folders", state.save_game())
+	var first := FileAccess.get_file_as_bytes(path)
+	var stale := FileAccess.open(path + ".tmp", FileAccess.WRITE)
+	if stale == null:
+		_check("stale write fixture can be created", false)
+		state.free()
+		return
+	stale.store_string("trailing garbage".repeat(1024))
+	stale.close()
+	state.souls = 77
+	_check("a stale longer temporary file is truncated and verified", state.save_game() and not FileAccess.file_exists(path + ".tmp"))
+	var second := FileAccess.get_file_as_bytes(path)
+	var reader: Node = _new_state()
+	reader.save_path = path
+	_check("only the previous complete save is rotated", first != second and FileAccess.get_file_as_bytes(path + ".bak") == first and reader.load_game() and reader.souls == 77)
+	state.hero_level = 0
+	_check("a malformed live snapshot fails its own readback", not state.save_game() and not FileAccess.file_exists(path + ".tmp"))
+	_check("failed validation leaves both saved copies intact", FileAccess.get_file_as_bytes(path) == second and FileAccess.get_file_as_bytes(path + ".bak") == first)
+	state.hero_level = 1
+	state.souls = 85
+	var blocked := DirAccess.make_dir_absolute(path + ".tmp")
+	_check("a blocked temporary path prevents a commit", blocked == OK and not state.save_game())
+	_check("write failure keeps primary and backup intact", FileAccess.get_file_as_bytes(path) == second and FileAccess.get_file_as_bytes(path + ".bak") == first)
+	if blocked == OK:
+		var unblock := DirAccess.remove_absolute(path + ".tmp")
+		_check("retry after a write failure is safe", unblock == OK and state.save_game() and reader.load_game() and reader.souls == 85 and FileAccess.get_file_as_bytes(path + ".bak") == second)
+	reader.free()
+	state.free()
 
 func _wall(position: Vector3) -> StaticBody3D:
 	var wall: StaticBody3D = StaticBody3D.new()

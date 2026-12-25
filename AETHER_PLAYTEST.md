@@ -99,6 +99,8 @@ Pause with **Esc** or **Start**, then choose **Camera & controls**. Select a row
 
 **F9** shows recent frame time, active enemies and projectiles. Use Pause to switch between Low Power, Balanced and Native. The first two target 45 and 60 FPS. Native keeps a 60 FPS limit at full resolution. The [technical handoff](CODEX_HANDOFF.md) records the measurements and their limits.
 
-The game stores profiles in `%APPDATA%\Godot\app_userdata\Gauntlet Souls-FPS`. Camera and control settings use a separate `tower_controls_v1.json` file shared by all books and floor trials. Your regular books use `adventure_v1.json`, `adventure_v1_book2.json` and `adventure_v1_book3.json`. Each has its own backup when available. A damaged or newer save can cause a recovery notice. Keep those files. If a save fails, keep the session open, restore access and retry with **F5**. Leaving with **Save and quit** records progress. Your last rested fire determines where you return on that floor.
+The game stores profiles in `%APPDATA%\Godot\app_userdata\Gauntlet Souls-FPS`. Camera and control settings use a separate `tower_controls_v1.json` file shared by all books and floor trials. Your regular books use `adventure_v1.json`, `adventure_v1_book2.json` and `adventure_v1_book3.json`. Each book has its own backup when available. A damaged or newer save can cause a recovery notice. Keep those files, including any extra `.bak.v2` copy. Leaving with **Save and quit** records progress. Your last rested fire determines where you return on that floor.
+
+If **UNSAVED** appears under your health, pause for details. Keep the game open, check storage and folder access, then retry with **F5** or **Save journey**. The warning clears when a save succeeds. **READ ONLY** means the session cannot write progress. Restore access and relaunch before playing further.
 
 [Full controls and launch options](README.md)

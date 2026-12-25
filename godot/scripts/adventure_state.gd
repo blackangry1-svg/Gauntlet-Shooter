@@ -5,6 +5,7 @@ signal progression_changed
 signal floor_changed(index: int)
 signal ammunition_changed
 signal message(text: String)
+signal save_warning_changed(detail: String)
 
 const AudioSynthScript = preload("res:/" + "/scripts/audio_synth.gd")
 const SCHEMA_VERSION: int = 2
@@ -38,12 +39,15 @@ var hero_attributes: Dictionary = {"strength": 5, "dexterity": 5, "focus": 5}
 var _legacy_attunement: Dictionary = {}
 var save_path: String = "user:/" + "/adventure_v1.json"
 const MAX_RECOVERY_SLOTS: int = 4
+const COMPATIBLE_BACKUP := ".bak.v2"
 const TRIAL_PROFILES: Array[String] = ["", "water_lake_trial", "fire_lake_trial", "wind_chasm_trial", "aether_trial"]
 var trial_floor: int = 0
 var awaiting_book := false
 var startup_notice: String = ""
 var last_checkpoint_saved := true
 var _save_read_only: bool = false
+var save_warning := ""
+var _write_problem := ""
 var _ammo_clock: Timer
 var _pending_ammo_path := ""
 const AMMO_WINDOW := 1.5
@@ -96,15 +100,12 @@ func preview_book(index: int) -> Dictionary:
 	for slot in range(MAX_RECOVERY_SLOTS + 1):
 		var path := _recovery_path(original,slot)
 		var diagnostic := {}
-		for candidate: String in [path,path+".bak"]:
-			var data := _decode_save(candidate, diagnostic)
-			if diagnostic.has("io_error"):
-				return {"status":"unavailable"}
-			if diagnostic.has("newer_schema"):
-				break
-			if not data.is_empty():
-				return {"status":"continue", "level":data.hero_level, "floor":data.current_floor, "heart":data.items.has("tower_heart"), "recovered":slot>0 or candidate != path}
-		if not FileAccess.file_exists(path) and not FileAccess.file_exists(path+".bak"):
+		var data := _read_profile(path, diagnostic)
+		if diagnostic.has("io_error"):
+			return {"status":"unavailable"}
+		if not data.is_empty():
+			return {"status":"continue", "level":data.hero_level, "floor":data.current_floor, "heart":data.items.has("tower_heart"), "recovered":slot>0 or diagnostic.has("backup")}
+		if _empty_slot(path):
 			return {"status":"new" if slot == 0 else "recovery"}
 	return {"status":"unavailable"}
 
@@ -121,20 +122,24 @@ func _open_journey() -> void:
 	var reason: String = "The previous save could not be read."
 	startup_notice = ""
 	_save_read_only = false
+	_set_save_warning("")
 	for recovery_index: int in range(MAX_RECOVERY_SLOTS + 1):
 		if recovery_index > 0:
 			save_path = _recovery_path(original_path,recovery_index)
 			startup_notice = reason + " Original files preserved. Using " + save_path.get_file() + "."
 		var diagnostic: Dictionary = {}
 		if load_game(diagnostic):
+			if diagnostic.has("backup") and startup_notice.is_empty():
+				startup_notice = "Recovered progress from " + save_path.get_file() + str(diagnostic.backup) + "."
 			return
 		if diagnostic.has("io_error"):
 			_save_read_only = true
 			startup_notice = "Cannot access " + save_path.get_file() + ". Restore file access and relaunch to save."
+			_set_save_warning(startup_notice)
 			return
 		if diagnostic.has("newer_schema"):
 			reason = "Your save belongs to a newer game version."
-		elif not FileAccess.file_exists(save_path) and not FileAccess.file_exists(save_path + ".bak"):
+		elif _empty_slot(save_path):
 			if trial_floor > 0:
 				_begin_elemental_trial(trial_floor)
 			else:
@@ -142,6 +147,7 @@ func _open_journey() -> void:
 			return
 	_save_read_only = true
 	startup_notice = "All recovery slots contain unreadable saves. Your original files are preserved. Restore a valid save and relaunch."
+	_set_save_warning(startup_notice)
 
 func _begin_elemental_trial(floor_index: int) -> void:
 	var resume_autosave: bool = auto_save_enabled
@@ -741,15 +747,34 @@ func _decode_envelope(bytes: PackedByteArray, diagnostic: Dictionary = {}) -> Di
 		return {}
 	return _normalize_snapshot(data)
 
+func is_save_read_only() -> bool:
+	return _save_read_only
+
+func _set_save_warning(detail: String) -> void:
+	if detail == save_warning:
+		return
+	save_warning = detail
+	save_warning_changed.emit(detail)
+
 func save_game() -> bool:
-	if awaiting_book or _save_read_only or save_path.is_empty():
+	if awaiting_book or _save_read_only:
+		return false
+	_write_problem = ""
+	var saved := _write_snapshot()
+	if not saved and _write_problem.is_empty():
+		_write_problem = "Save failed. Check space and file access, then retry."
+	_set_save_warning(_write_problem)
+	return saved
+
+func _write_snapshot() -> bool:
+	if save_path.is_empty():
 		return false
 	var absolute_path: String = ProjectSettings.globalize_path(save_path)
 	var parent := absolute_path.get_base_dir()
 	if not DirAccess.dir_exists_absolute(parent) and DirAccess.make_dir_recursive_absolute(parent) != OK:
 		return false
 	var temporary: String = absolute_path + ".tmp"
-	var backup: String = absolute_path + ".bak"
+	var backup := ""
 	var payload: String = JSON.stringify(export_snapshot(), "", true)
 	var file: FileAccess = FileAccess.open(temporary, FileAccess.WRITE_READ)
 	if file == null:
@@ -774,9 +799,15 @@ func save_game() -> bool:
 		var diagnostic: Dictionary = {}
 		var previous: Dictionary = _decode_save(absolute_path, diagnostic)
 		if not diagnostic.is_empty():
+			if diagnostic.has("newer_schema"):
+				_write_problem = "Save failed. A newer version owns this book. Its files are safe."
 			DirAccess.remove_absolute(temporary)
 			return false
 		if not previous.is_empty():
+			backup = _rotation_target(absolute_path)
+			if backup.is_empty():
+				DirAccess.remove_absolute(temporary)
+				return false
 			if FileAccess.file_exists(backup) and DirAccess.remove_absolute(backup) != OK:
 				DirAccess.remove_absolute(temporary)
 				return false
@@ -795,18 +826,52 @@ func save_game() -> bool:
 	_clear_ammo_clock()
 	return true
 
-func load_game(diagnostic: Dictionary = {}) -> bool:
+# A preview and the live game must recover exactly the same hero.
+func _read_profile(path: String, diagnostic: Dictionary) -> Dictionary:
 	diagnostic.clear()
-	for candidate: String in [save_path, save_path + ".bak"]:
-		var data: Dictionary = _decode_save(candidate, diagnostic)
-		if diagnostic.has("io_error") or diagnostic.has("newer_schema"):
-			return false
-		if not data.is_empty():
-			_apply_normalized_snapshot(data)
-			if candidate.ends_with(".bak"):
-				message.emit("Recovered adventure progress from the backup save.")
-			return true
-	return false
+	var primary := _decode_save(path, diagnostic)
+	# Never downgrade a newer primary or bypass an access failure.
+	if not primary.is_empty() or not diagnostic.is_empty():
+		return primary
+	for suffix: String in [".bak", COMPATIBLE_BACKUP]:
+		var problem := {}
+		var backup := _decode_save(path + suffix, problem)
+		if problem.has("io_error"):
+			diagnostic.merge(problem, true)
+			return {}
+		if not backup.is_empty():
+			diagnostic.clear()
+			diagnostic["backup"] = suffix
+			return backup
+		diagnostic.merge(problem, true)
+	return {}
+
+func _empty_slot(path: String) -> bool:
+	return not FileAccess.file_exists(path) and not FileAccess.file_exists(path + ".bak") and not FileAccess.file_exists(path + COMPATIBLE_BACKUP)
+
+# A backup can be newer than the primary after a manual restore or cloud sync.
+# Rotate only into a vacant or recognized slot. Never remove an unknown backup.
+func _rotation_target(path: String) -> String:
+	for suffix: String in [".bak", COMPATIBLE_BACKUP]:
+		var target := path + suffix
+		var diagnostic := {}
+		var data := _decode_save(target, diagnostic)
+		if diagnostic.has("io_error"):
+			_write_problem = "Save failed. Restore backup file access, then retry."
+			return ""
+		if not data.is_empty() or not FileAccess.file_exists(target):
+			return target
+	_write_problem = "Save failed. The backups are protected. Keep this session open."
+	return ""
+
+func load_game(diagnostic: Dictionary = {}) -> bool:
+	var data := _read_profile(save_path, diagnostic)
+	if data.is_empty():
+		return false
+	_apply_normalized_snapshot(data)
+	if diagnostic.has("backup"):
+		message.emit("Recovered adventure progress from the backup save.")
+	return true
 
 func _changed(inventory: bool) -> void:
 	if inventory:

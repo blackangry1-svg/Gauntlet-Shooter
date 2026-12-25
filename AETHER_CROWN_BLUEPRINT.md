@@ -109,6 +109,16 @@ Pause should let a player tune mouse speed, stick speed, stick drift, vertical l
 
 Check menu fit and navigation, changed and default values, corrupt and future settings, reversible aiming, the first increment outside the dead zone, full-stick motion, drifts, release, slow walking, gust trim, and buttons used to close a menu. Check for unintended attacks, interactions and dodges on resume. Verify the baseline journey and all presets again. Keep hardware feel separate from injected-event tests.
 
+### Mixed versions in one book
+
+A restored or cloud-synced profile can have a usable primary and a backup belonging to a later version. The existing writer validates the primary, then removes its backup without reading it. A second risk is damage to an unrecognized backup. Preserve both at their original paths. Do not strand the character or weaken the safety of normal rotation.
+
+Keep the usual primary and .bak pair. If the primary is compatible and .bak belongs to another version or cannot be decoded, rotate the last good primary into .bak.v2 instead. Never overwrite an unrecognized second backup or any inaccessible file. A truly newer primary still takes the separate recovery path. Book previews and live loading must agree about which file restores a missing or broken primary. Check an interrupted replacement, a bad primary, protected and inaccessible backups, live replacement of a backup, a round trip, both old profiles and normal saves on disk. Verify the cost in play again.
+
+### A warning that survives the next message
+
+A chest, reward or new floor can replace a short-lived save error. Keep a small warning beneath the health bar until a save actually works. Explain the failure on Pause. Keep read-only sessions explicit. A new item message, time passing or a failed Save and quit must never dismiss the warning. Verify a failed autosave, a manual retry, a recovery, and the normal HUD after success. The marker listens for a change of state and does no work per frame.
+
 ## Delivery
 
 Every campaign and trial launcher must import on a cold checkout. Route the separate Earth trial through the shared preparation step while keeping its historical filename. Export one ZIP of the tracked release, verify its contents against the commit and boot an extracted copy. During launcher checks redirect all saves and logs into a new ignored folder. Recheck existing profile and backup hashes at completion. Keep the branch based on the Wind release and the previous work reviewable.

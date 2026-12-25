@@ -59,6 +59,7 @@ var shop_list: VBoxContainer
 var shop_title: Label
 var smith_advice: Label
 var save_status: Label
+var save_alert: Label
 var _quit_pending: bool = false
 var refuge: PanelContainer
 var refuge_summary: Label
@@ -72,6 +73,8 @@ func configure(s: Node, w: Node, p: Node, d: Node) -> void:
 	options.configure(self)
 	state.progression_changed.connect(_mark_landmarks_dirty)
 	state.ammunition_changed.connect(compass.invalidate)
+	state.save_warning_changed.connect(_on_save_warning)
+	_on_save_warning(state.save_warning)
 	world.ending_requested.connect(show_end)
 	director.hit_confirmed.connect(trim.hit)
 	if player.has_signal("bolt_returned"):
@@ -110,6 +113,12 @@ func _ready() -> void:
 	_place(stamina, Vector2(55,36), Vector2(176,9),Control.PRESET_TOP_LEFT)
 	status = _label(Vector2(58,18),Vector2(169,18),11)
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	save_alert = _label(Vector2(14,71),Vector2(216,25),13)
+	save_alert.add_theme_color_override("font_color",Color("ffcb8c"))
+	save_alert.add_theme_stylebox_override("normal",Trim.box(Color("301420ee"),Color("db805c"),3))
+	save_alert.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	save_alert.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	save_alert.hide()
 	prompt = _label(Vector2.ZERO,Vector2.ZERO,16)
 	_place(prompt, Vector2(-272,-125), Vector2(544,35), Control.PRESET_CENTER_BOTTOM)
 	prompt.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -656,11 +665,16 @@ func _boss_status(name_value: String, hp: float, maximum: float) -> void:
 	boss_health.visible = in_sight
 	boss_name.visible = boss_health.visible
 
+func _on_save_warning(detail: String) -> void:
+	save_alert.visible = not detail.is_empty()
+	save_alert.text = "READ ONLY  ·  Pause for details" if state.is_save_read_only() else "UNSAVED  ·  Pause for details"
+	save_status.text = detail if save_alert.visible else state.startup_notice
+
 func _save_journey() -> bool:
 	_update_map()
 	var saved: bool = state.save_game()
-	var result: String = "Journey saved." if saved else "Save failed. Your journey is still open; please retry."
-	save_status.text = result if state.startup_notice.is_empty() else result + "\n" + state.startup_notice
+	var result: String = "Journey saved." if saved else state.save_warning
+	save_status.text = result
 	show_message(result)
 	return saved
 

@@ -103,7 +103,6 @@ func _start_adventure() -> void:
 	if not state.startup_notice.is_empty():
 		hud.show_message(state.startup_notice)
 		hud.notice_time = 12.0
-		hud.save_status.text = state.startup_notice
 
 func _setup_environment() -> void:
 	var holder := WorldEnvironment.new()

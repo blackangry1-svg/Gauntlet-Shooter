@@ -18,7 +18,7 @@
 
 ## The Hall of Witnesses
 
-**R** or **D-pad up** opens Aether Sight. It costs no charges. The eye on a false bookshelf also responds to **E** or the controller’s **A** button. Look for the suspended rings beyond the shelves. Stand on a stone landing to put Sight away.
+**R** or **D-pad up** opens Aether Sight. It costs no charges. A silver eye under the map confirms that Sight is on. The eye on a false bookshelf also responds to **E** or the controller’s **A** button. Look for the suspended rings beyond the shelves. Stand on a stone landing to put Sight away.
 
 | Without Sight | With Sight |
 |---|---|

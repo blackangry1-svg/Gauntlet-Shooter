@@ -119,6 +119,12 @@ Keep the usual primary and .bak pair. If the primary is compatible and .bak belo
 
 A chest, reward or new floor can replace a short-lived save error. Keep a small warning beneath the health bar until a save actually works. Explain the failure on Pause. Keep read-only sessions explicit. A new item message, time passing or a failed Save and quit must never dismiss the warning. Verify a failed autosave, a manual retry, a recovery, and the normal HUD after success. The marker listens for a change of state and does no work per frame.
 
+### Clear sightlines
+
+On the first reveal, the existing map indicator and objective both change. A second success message covers the view for 4.4 seconds, replaces any reward text and adds work during the first save. In the isolated Low Power test the delay from the end of the toggle to the next process signal was about 13–14 ms. Repeating with just the notice disconnected brought it to about 1.3 ms with disk writes still on.
+
+Keep the status under the map. Light a silver eye beside the words SIGHT ON and update it with the chart. Suppress the duplicate success message on opening and closing. Preserve other notices. Keep the missing relic and unsafe crossing warnings, then clear stale refusals when a toggle succeeds. Use the existing drawn HUD with no extra process, texture or light. Keep world support, navigation, both maps and the first save synchronous. Test activation, denial, recovery, preserved messages, the trial route and the full campaign. Check fresh movement and combat measurements in both modes and update the guide images.
+
 ## Delivery
 
 Every campaign and trial launcher must import on a cold checkout. Route the separate Earth trial through the shared preparation step while keeping its historical filename. Export one ZIP of the tracked release, verify its contents against the commit and boot an extracted copy. During launcher checks redirect all saves and logs into a new ignored folder. Recheck existing profile and backup hashes at completion. Keep the branch based on the Wind release and the previous work reviewable.

@@ -522,6 +522,12 @@ func map_reveal_radius() -> int:
 		return 2
 	return 2 + state.tool_level("aether_sight")
 
+func on_chart_changed() -> void:
+	_mark_landmarks_dirty()
+	if world.archive != null and notice.text in [world.Archive.NEED_STONE, world.Archive.NEED_SIGHT]:
+		notice_time = 0.0
+		notice.hide()
+
 func _mark_landmarks_dirty() -> void:
 	landmarks_dirty = true
 	timer = 0.0

@@ -15,6 +15,8 @@ const ALONG := [Vector2i(17, 22), Vector2i(17, 23), Vector2i(17, 24), Vector2i(2
 const WIDTH := 4.8
 const BRIDGE_Y := 21
 const TRIAL_SPAWN := Vector2i(5, 23)
+const NEED_STONE := "Stand on solid stone to close your Sight."
+const NEED_SIGHT := "Defeat the Roc to awaken Aether Sight."
 
 var lit := false
 var bound := false
@@ -149,11 +151,11 @@ func refresh(world: Node) -> void:
 
 func toggle(world: Node, player: Node) -> void:
 	if world.state == null or not world.state.has_item("aether_sight"):
-		world.notify("Defeat the Roc to awaken Aether Sight.")
+		world.notify(NEED_SIGHT)
 		return
 	var cell: Vector2i = world.world_to_cell(player.global_position)
 	if lit and (not dry(cell) or (not bound and cell in DOORS)):
-		world.notify("Stand on solid stone to close your Sight.")
+		world.notify(NEED_STONE)
 		return
 	lit = not lit
 	if lit and not world.state.has_flag(4, "arcane_open"):
@@ -161,8 +163,8 @@ func toggle(world: Node, player: Node) -> void:
 		world.state.set_flag(4, "arcane_open")
 	else:
 		world.refresh_features()
+	# The chart, status eye and objective confirm the change without covering the crossing.
 	world.chart_changed.emit()
-	world.notify("Aether Sight  ·  Follow the silver script." if lit else "Sight rests. The hidden paths fade.")
 
 func watch(world: Node, player: CharacterBody3D, cell: Vector2i) -> void:
 	if player.global_position.y < -4.0:

@@ -98,7 +98,7 @@ func _start_adventure() -> void:
 	state.floor_changed.connect(_request_floor)
 	player.died.connect(_on_died)
 	player.sight_requested.connect(world.toggle_sight.bind(player))
-	world.chart_changed.connect(hud._mark_landmarks_dirty)
+	world.chart_changed.connect(hud.on_chart_changed)
 	_load_floor(state.current_floor)
 	if not state.startup_notice.is_empty():
 		hud.show_message(state.startup_notice)

@@ -12,6 +12,7 @@ var level := 1
 var ratio := 0.0
 var flask_count := 3
 var embers := 0
+const SIGHT_ON := "SIGHT  •  ON"
 var travel := ""
 var wield := ""
 var ammo := ""
@@ -127,7 +128,7 @@ func sync(hud: CanvasLayer) -> void:
 	_pad = hud.controller
 	travel = ""
 	if hud.world.archive != null:
-		travel = "SIGHT  •  ON" if hud.world.archive.lit else ("D-pad up   Sight" if _pad else "R   Aether Sight")
+		travel = SIGHT_ON if hud.world.archive.lit else ("D-pad up   Sight" if _pad else "R   Aether Sight")
 	elif player.is_diving:
 		travel = "TIDE CHARM"
 	elif player.is_riding_gust:
@@ -136,6 +137,17 @@ func sync(hud: CanvasLayer) -> void:
 	if sign_key != _signature:
 		_signature = sign_key
 		queue_redraw()
+
+func _sight_eye() -> void:
+	# The silver inlay matches the path. Both words and shape change for legibility.
+	var silver := Color("9deaff")
+	var eye := Vector2(size.x-123,151.5)
+	_lozenge(size.x-145,141,130,21,8,silver)
+	_lozenge(size.x-143,142,126,19,7,Color("122337"))
+	_diamond(eye,10,6,silver)
+	_diamond(eye,7,4,INK)
+	_diamond(eye,2,4,PEARL)
+	_script(size.x-112,156,SIGHT_ON,12,silver,87)
 
 func _draw() -> void:
 	var cx := size.x*0.5
@@ -183,7 +195,9 @@ func _draw() -> void:
 	_diamond(Vector2(110,y+40),2.5,3.5,PEARL)
 	_script(120,y+47,str(embers),13,GOLD)
 	_script(162,y+47,ammo,12,Color("aedbdf"))
-	if not travel.is_empty():
+	if travel == SIGHT_ON:
+		_sight_eye()
+	elif not travel.is_empty():
 		_lozenge(size.x-145,141,130,21,8,INK)
 		_script(size.x-142,156,travel,12,Color("d4ccff"),124)
 	if guardian:

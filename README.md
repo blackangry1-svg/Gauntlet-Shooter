@@ -49,3 +49,5 @@ Run these tools from the project root with Python 3.12. Supply `--godot` followe
 | [check_godot.py](tools/codex/check_godot.py) | Import, legacy regression tests and scene boot |
 | [check_earth_trial.py](tools/codex/check_earth_trial.py) | Integrated suites across all five floors, controls, art and progression |
 | [measure_adventure.py](tools/codex/measure_adventure.py) | Choose `--suite motion` for real-time movement, `stress` for crowded encounters, `journey` for a fresh fixed-clock playthrough or `all` for all three |
+
+On Windows, `--suite motion --compare-local` runs each route twice. It alternates between test saves and logs in the project and a fresh folder in `%LOCALAPPDATA%\GauntletQA\.codex-local\aether\measure`. Both use the same engine and settings. The combined report stays under the project's `.codex-local/aether/measure`. This check never needs your campaign files.

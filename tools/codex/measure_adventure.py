@@ -99,13 +99,26 @@ def main():
     parser.add_argument("--godot", required=True, type=Path)
     parser.add_argument("--suite", choices=["motion", "stress", "journey", "all"], default="motion")
     parser.add_argument("--preset", choices=["both", "balanced", "eco"], default="both")
+    parser.add_argument("--compare-local", action="store_true",
+                        help="Pair each motion test with a fresh Local AppData test on Windows.")
     args = parser.parse_args()
+    local = None
+    if args.compare_local:
+        appdata = Path(os.environ.get("LOCALAPPDATA", ""))
+        if args.suite != "motion" or not appdata.is_absolute() or not appdata.is_dir():
+            parser.error("--compare-local needs --suite motion and an existing Local AppData folder")
+        local = appdata / "GauntletQA" / ".codex-local" / "aether" / "measure"
     engine = args.godot.resolve(strict=True)
     # Measure the game itself, excluding the console forwarding process.
     if engine.name.endswith("_console.exe"):
         engine = engine.with_name(engine.name.removesuffix("_console.exe") + ".exe").resolve(strict=True)
     output = RUNS / datetime.datetime.now().strftime("%Y%m%d-%H%M%S-%f")
     output.mkdir(parents=True)
+    destinations = [("workspace", output)]
+    if local is not None:
+        local_output = local / output.name
+        local_output.mkdir(parents=True)
+        destinations.append(("local_app_data", local_output))
     print("Output", output, flush=True)
     jobs = []
     for suite, areas in (("motion", ["opening", "hall"]), ("stress", ["archive", "five"])):
@@ -117,11 +130,15 @@ def main():
     if args.suite in ("all", "journey"):
         jobs.append(("journey", False))
     results = []
-    for area, low in jobs:
-        row = measure(engine, output, area, low)
-        results.append(row)
-        (output / "report.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
-        print(json.dumps({k: v for k, v in row.items() if k != "capture"}), flush=True)
+    for i, (area, low) in enumerate(jobs):
+        # Alternate which location starts first. Change no engine or player settings.
+        for location, destination in (reversed(destinations) if i % 2 else destinations):
+            row = measure(engine, destination, area, low)
+            if local is not None:
+                row["test_location"] = location
+            results.append(row)
+            (output / "report.json").write_text(json.dumps(results, indent=2), encoding="utf-8")
+            print(json.dumps({k: v for k, v in row.items() if k != "capture"}), flush=True)
     return int(not all(row["passed"] for row in results))
 
 

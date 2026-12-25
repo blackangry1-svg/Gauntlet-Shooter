@@ -125,6 +125,10 @@ On the first reveal, the existing map indicator and objective both change. A sec
 
 Keep the status under the map. Light a silver eye beside the words SIGHT ON and update it with the chart. Suppress the duplicate success message on opening and closing. Preserve other notices. Keep the missing relic and unsafe crossing warnings, then clear stale refusals when a toggle succeeds. Use the existing drawn HUD with no extra process, texture or light. Keep world support, navigation, both maps and the first save synchronous. Test activation, denial, recovery, preserved messages, the trial route and the full campaign. Check fresh movement and combat measurements in both modes and update the guide images.
 
+### Separate gameplay time from the save destination
+
+The same first rest has varied by tens of milliseconds between runs. The existing timing tool places all logs and test profiles under the checkout. On this laptop the project lives in a synced folder and ordinary saves live in the user profile. Compare both using the same engine, scripts, actions, settings and assets. Add an opt-in `--compare-local` switch to the movement suite. Run the two locations back to back for each route and alternate which goes first. Each process must have a brand-new test folder. Keep local profiles in a separate `GauntletQA/.codex-local` tree and never copy or read the player’s actual books. Include times, slow frames, CPU and route success in the combined report. The location applies to logs and profile writes together. A paired pass can show variability but cannot assign a cause.
+
 ## Delivery
 
 Every campaign and trial launcher must import on a cold checkout. Route the separate Earth trial through the shared preparation step while keeping its historical filename. Export one ZIP of the tracked release, verify its contents against the commit and boot an extracted copy. During launcher checks redirect all saves and logs into a new ignored folder. Recheck existing profile and backup hashes at completion. Keep the branch based on the Wind release and the previous work reviewable.
